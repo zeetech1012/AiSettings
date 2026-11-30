@@ -1,5 +1,5 @@
 {
-  "snapshot": "2026-11-19",
+  "snapshot": "2026-11-30",
   "skills": [
     {
       "name": "a11y-debugging",
@@ -762,6 +762,11 @@
       "source": "local"
     },
     {
+      "name": "test-documentation",
+      "plugin": "qa",
+      "source": "local"
+    },
+    {
       "name": "time-series-analysis",
       "plugin": "analytics",
       "source": "local"
@@ -893,6 +898,11 @@
     },
     {
       "name": "xray-bulk-edit",
+      "plugin": "qa",
+      "source": "local"
+    },
+    {
+      "name": "zephyr",
       "plugin": "qa",
       "source": "local"
     },

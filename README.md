@@ -83,7 +83,7 @@ MCP ставится отдельным компонентом, после пр�
 
 Пределы поддержки:
 
-- Claude получает 180 skills, Codex/Qwen — 179, agy/OpenCode — 178. Состав пересчитывается при
+- Claude получает 182 skills, Codex/Qwen — 181, agy/OpenCode — 180. Состав пересчитывается при
   экспорте и записывается в manifest. `git-guardrails-claude-code` исключён вне Claude;
   `writing-great-skills` исключён для agy/OpenCode, поскольку там не подтверждено соблюдение
   его запрета на неявный вызов. В Codex этот запрет задан `agents/openai.yaml`.
@@ -148,6 +148,7 @@ plugins/qa/                      ← плагин: skills + sub-agents
              service-issue (jira · xray, модель типов и ловушки инстанса)
              Контекст и диагностика: service-doc · occams-razor · code-to-wiki-docs
              kaspresso-single-test-diagnostician · obsidian-vault
+             Тестовая документация и тест-менеджмент: test-documentation · zephyr
              Требования и анализ: skill-system-analyst · stakeholder-requirements-gathering ·
              data-quality-audit · grilling
              Utils: git-guardrails-claude-code · write-a-skill · writing-great-skills · stop-slop
@@ -165,11 +166,11 @@ plugins/media/                   ← HyperFrames: видео, анимация, 
 mcp/                             ← шаблон состава MCP (mcp.json) + что подставить лично (README.md)
 ```
 
-Срез самостоятельных skills от **2026-10-19**:
+Срез самостоятельных skills от **2026-11-30**:
 
 | Плагин | Версия | Skills | Состав |
 |---|---|---|---|
-| `qa` | 0.15.0 | 59 | тестирование, контракты, Allure, Xray и Zephyr, документация, DevTools и codegraph |
+| `qa` | 0.16.0 | 61 | тестирование, контракты, Allure, Xray и Zephyr, документация, DevTools и codegraph |
 | `pm` | 0.2.0 | 14 | Atlassian, delivery, коммуникации и cs-оркестрация |
 | `dev` | 0.1.0 | 56 | инженерные workflows, handoff, настройки клиентов и тексты |
 | `analytics` | 0.1.0 | 29 | EDA, метрики, сегментация, отчёты и проверка анализа |
