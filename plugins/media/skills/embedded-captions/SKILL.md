@@ -1,266 +1,209 @@
 ---
 name: embedded-captions
 description: >
-  Add captions or subtitles to an existing single-subject talking-head video without editing the
-  footage. Use for plain verbatim captions, cinematic captions embedded behind the subject, VFX
-  captions, “炸/特效/酷炫字幕,” or a named identity from the 35-style catalog. Route by visual
-  identity, not by backend engine. The quiet `anchor` rail is the default; embed every word only
-  when the user explicitly wants a fully cinematic treatment. The workflow runs locally end to end,
-  including transcription and subject matting; split multi-shot footage before applying it.
+  Добавляет субтитры к готовому видео с одним человеком в кадре, не перемонтируя исходник.
+  Для дословных субтитров, кинематографических надписей за человеком, запросов на спецэффекты
+  («炸/特效/酷炫字幕» — «взрывные субтитры / спецэффекты / эффектные надписи») и стилей из каталога.
+  Выбирай по визуальному стилю, а не по движку. По умолчанию используй спокойную строку `anchor`;
+  встраивай каждое слово в сцену только по явной просьбе. Распознавание речи и выделение фигуры
+  выполняются локально. Видео со склейками сначала раздели на планы.
 ---
 
 <!-- AiSettings: local import, 2026-10-19. -->
-> Project instructions take precedence over this imported procedure. Store project documentation
-> in the configured knowledge base; do not create repository notes. Handoff uses one local
-> gitignored HANDOFF.md. Discover actual tool schemas and runtime support before execution.
+> Инструкции проекта важнее импортированной процедуры. Документацию храни в настроенной базе знаний, не создавай заметок в репозитории. Для передачи работы используй один локальный `HANDOFF.md` под gitignore. Перед выполнением проверь реальные схемы инструментов и возможности клиента.
 
+> **Обновление:** прежде чем выполнять `npx hyperframes skills update embedded-captions`, спроси пользователя. Если версия актуальна, команда ничего не меняет; иначе обновляет навык и его зависимости.
 
-> **First, keep this skill fresh — confirm with the user before running:** `npx hyperframes skills update embedded-captions`. A fast no-op when everything is current; otherwise it refreshes this skill plus the core domain skills it depends on before you rely on them.
+# Субтитры в кадре
 
-# Embedded Captions
+Сразу выбери один из 35 визуальных стилей в [CATALOG.md](CATALOG.md). **Standard** (по умолчанию): почти весь текст идёт дословно строкой в нижней трети кадра (`rail`); на кульминации надпись появляется за человеком (`embed`). **Cinematic:** нижней строки нет — все надписи встроены в сцену, накапливаются или частично перекрываются фигурой. **Theme:** готовое сочетание основной подачи, кульминации, передних эффектов и реакции исходного изображения; реестры в [themes/README.md](themes/README.md), темы `ordnance`, `terminal`, `neonsign`, `stardust`, `stomp`. Для объяснения или закадрового текста обычно подходит Standard. Theme — для запросов «炸» («взрыв»), «特效» («спецэффекты»), «像 AE 做的» («как в After Effects»). Не превращай каждое слово в кульминацию.
 
-**One catalog, picked up front** ([CATALOG.md](CATALOG.md) — 35 identities; the engines behind it are backend detail). **Standard** (default) builds a clean verbatim **rail** (lower-third subtitle carrying most text) + an **embed** climax composited _into_ the scene behind the subject at the peak. **Cinematic** is pure embed — no rail, every caption composited behind the subject (hero typography, accumulation, occlusion as the effect). **Theme** is a complete themed constitution — body paradigm × hero setpiece × front fx × plate reaction, composed from registries ([themes/README.md](themes/README.md)): `ordnance` `terminal` `neonsign` `stardust` `stomp`. Most explainer / voiceover is **Standard**; **embed is the scarce, earned peak** — embedding every word is the common mistake; Theme is for VFX-grade asks ("炸", "特效", "像 AE 做的").
+## Краткий порядок работы
 
----
+При вызове через `/hyperframes` подтверди только исходный клип. Объясни, что предложишь стиль после просмотра кадров. Вопросы о раскадровке здесь не нужны: исходный монтаж остаётся прежним. Если есть `BRIEF.md`, сначала прочитай, какой клип согласован и какие пожелания уже известны.
 
-## Operational flow (TL;DR)
+1. Проверь пригодность клипа. Предложи один стиль из [CATALOG.md](CATALOG.md); движок и компилятор определяются по строке каталога, не перекладывай выбор режима на пользователя.
+2. Выполни `hyperframes init`, если каталога проекта с видео ещё нет. `matte.cjs` и `transcribe.cjs` распознают видео в каталоге как `source.mp4`. Команда `bash scripts/prepare.sh <project>` параллельно готовит маску, расшифровку и огибающую звука, затем рассчитывает `safe-zones` с палитрой, оптикой и светом сцены.
+3. Прочитай `safe-zones.json` и запиши творческие решения в небольшой JSON. Cinematic: `plan.json` → `fill-timings.cjs` → `fit-fonts.cjs` → `make-composition.cjs`. Theme: `theme.json` → `make-theme.cjs`; варианты подачи — rail/panel/poem/takeover. Спокойный вариант нижней строки — `anchor`.
+4. До рендера проверь кадры командой `node scripts/preview-frames.cjs <project>`: около двух секунд на кадр.
+5. `render-and-composite.sh` проверяет синхронизацию, перекрытия, кульминацию, выход за границы и смену групп; результат — `final.mp4`.
 
-Routed through `/hyperframes`, the intent layer confirms only the input (which clip) and **announces** the identity pick as a deferred ask — the shortlist needs the probed clip, so it stays at step 1 below; the layer's run-shape questions don't apply (the footage is untouched, there is no storyboard to review). A `BRIEF.md`, when present, carries the confirmed input and any user notes — read it first.
+Две разные инструкции: [нижняя строка](references/rail.md) и [композиция внутри сцены](references/composition-craft.md). В Standard и Cinematic меняются только субтитры: маска нужна для перекрытия надписи человеком. Исключение в Theme — предусмотренные конкретной темой реакции изображения (затемнение перед акцентом, удар, дрожание, зерно). Их применяют **после** композиции маски, чтобы текст, человек и фон двигались вместе. Не перекрашивай исходное видео и не накладывай на него сплошную сетку строк.
 
-The craft prose below is long; the **pipeline itself is short** — and everything deterministic is computed or compiled, never hand-written:
+## Модель субтитров
 
-1. **Decision gate** (refuse bad clips) → **pick ONE identity from [CATALOG.md](CATALOG.md)** (35 identities; engine/compiler derived by lookup — never surface a mode/category question)
-2. `hyperframes init` (skip it if the project dir already exists with the video inside — `matte.cjs`/`transcribe.cjs` adopt any video in the dir as source.mp4) → **`bash scripts/prepare.sh <project>`** (matte ∥ transcribe ∥ audio-envelope in parallel, then safe-zones v2 with scene palette/optics/lighting — one command, nothing forgotten)
-3. **author a small JSON of creative choices** (read `safe-zones.json` first): Cinematic → `plan.json` → `fill-timings.cjs` → `fit-fonts.cjs` → `make-composition.cjs`; Theme → `theme.json` → `make-theme.cjs` (rail/panel/poem/takeover paradigms; `anchor` is the quiet rail default)
-4. **Visual QA**: `node scripts/preview-frames.cjs <project>` → faithful composite previews in ~2s/frame (no render). Check § Visual QA before paying for a render.
-5. `render-and-composite.sh` → gates (timing / occlusion+hero / overflow / hand-off) → `final.mp4`
+| Вид | Когда использовать | Как выглядит |
+|---|---|---|
+| `drop` | Паразитные звуки, запинки и самоисправления | Не выводить. |
+| `rail` | Обычная речь, дословно | Нижняя строка перед человеком. Внутри неё можно выделить ударное слово через `emphasis` — цветом или анимацией. |
+| `embed` | Смысловая вершина фразы | Крупное слово за фигурой с продуманным появлением и уходом. |
 
-Load-bearing rules people miss:
+Не более одного смыслового акцента (`hero`) на блок мысли, без двух одновременно видимых акцентов. Между ними — пауза хотя бы в одну долю; компилятор предупреждает об интервале меньше 0,6 с. В коротком ролике обычно 1–2 акцента, в длинном объяснении — примерно по одному на раздел. Самый крупный (`apex`) получает цельную композицию и увеличение до доступной ширины. Второстепенные акценты (`minor`) остаются крупными строками в своей колонке: на переднем плане, с приглушённым движением.
 
-- **rail (default) + embed (promotion).** `drop` (filler, not shown) / `rail` (verbatim lower-third subtitle, in front, carries most text) / `embed` (a peak word composited behind the subject). **Standard mode does both**, embedding only the peak(s). See **§ Caption model**.
-- **The video is delivered UNTOUCHED (Standard/Cinematic; **Theme mode's PLATE budget is the one sanctioned exception** — register-gated reaction beats (charge-dim, punch, shake, grain) defined per theme DNA and applied AFTER the matte composite so subject+text+plate move as one frame)** — captions are the only thing added; the matte just lets the subject occlude the embed track. Never grade/recolor/scanline the footage.
-- Two rulebooks: **rail → [references/rail.md](references/rail.md)** (thin), **embed craft → [references/composition-craft.md](references/composition-craft.md)** (rich, embed-only). Skim by need.
+В стилях с нижней строкой `rail.html` отвечает за обычный текст, `index.html` — за кульминацию. В колонных стилях весь текст встраивается в сцену. Предлагай их ради настроения, а не когда объяснение нужно прочитать дословно. Эти свойства перечислены в каталоге.
 
----
+## Выбор стиля
 
-## Caption model — rail + embed
+В [CATALOG.md](CATALOG.md) 35 вариантов: 10 классических и 25 тематических. Строка каталога задаёт поверхность для чтения, характер подачи, рекомендуемые задачи и требования к сцене. Там же разобраны близкие варианты: `loud`/`ordnance`, `neon`/`neonsign`, `cream`/`stardust`.
 
-Every spoken phrase is one of three things:
+Сначала изучи клип, отбери 2–3 подходящих стиля, порекомендуй один с кратким объяснением и **дождись выбора до подготовки композиции**. Исключение — явная просьба «реши за меня»: выбери сам и объясни почему (см. `../hyperframes/references/brief-contract.md`, § 1). Не задавай отдельный вопрос «Standard, Cinematic или Theme?». У каждого стиля свой движок: не смешивай их. Новое сочетание требует проверки по `dna/README.md`.
 
-|           | What                                             | How it's shown                                                                                                                                                    |
-| --------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **drop**  | filler — um/uh, stutters, self-corrections       | not shown                                                                                                                                                         |
-| **rail**  | the default — ordinary spoken content (verbatim) | clean lower-third subtitle, **in front**, readable. A punch word can get an inline `emphasis` highlight (accent colour / active-word pop) — it stays on the rail. |
-| **embed** | a promoted peak — the headline beat              | one big word composited **behind the subject** (matte occlusion), designed entrance + exit                                                                        |
+Здесь не используется `npx hyperframes catalog`: движки компилируют композицию из `cinematic.json` или `theme.json`, им некуда подключать компоненты `caption-*`. Если точного совпадения нет, скажи об этом и предложи ближайший стиль из [CATALOG.md](CATALOG.md). Например, для «炸» («взрывного» акцента) рассматривай `ordnance`, `stomp`, `terminal`, `loud`: важно, **что именно** должно выглядеть как взрыв. Если сомневаешься — предложи `anchor`.
 
-**The rail carries most of the text; embed is the scarce, earned peak.** Scarcity is **per beat/block, not per clip**: ≤1 hero per block (thought), never two co-visible, ≥ a beat of air between hero windows (the compiler warns under 0.6s). A short clip → usually 1–2; a long explainer → ~one per section. Among multiple heroes, the **largest authored one is the APEX** (it alone gets the full lockup embed + width-fit raise); smaller ones are **MINOR peaks** that ride their column as oversized emphasis lines (fg, damped motion) — not every beat needs the matte showcase, which is exactly what keeps the apex an event. Embedding every word is still the common mistake.
+- Cinematic: `plan.json` для фиксированного шаблона, сборка через `make-composition.cjs`.
+- Theme: прочитай [themes/README.md](themes/README.md), заполни `theme.json` и запусти `scripts/render-theme.sh`. Конечный файл — `final_fx.mp4`.
 
-Rail-surface identities build exactly this (rail = `rail.html`, embed = the climax in `index.html`). Column-flow identities drop the rail and make everything embed-style — recommend them only for mood-over-verbatim asks, never for explainer / voiceover where the words must read (CATALOG.md encodes this per identity).
-
----
-
-## Step 0 — pick ONE identity from the CATALOG
-
-**One front-end, three engines behind.** The user picks an IDENTITY from [CATALOG.md](CATALOG.md) (35 entries: 10 classic + 25 themed); the engine, compiler and authoring file are derived by lookup from the catalog row. **Never surface "Standard vs Cinematic vs Theme" as a question** — those are backend names (a product has one UX even with several engines). The catalog encodes everything routing needs: reading surface, voice, recommend-for, scene needs, adjacency notes for the genuinely-close pairs (loud↔ordnance, neon↔neonsign, cream↔stardust).
-
-The identity pick is a **preference gate** (`../hyperframes/references/brief-contract.md` § 1): in autonomous mode ("surprise me" / "decide for me"), pick from your shortlist yourself and state the one-line why instead of asking.
-
-Procedure: probe the clip → shortlist 2–3 identities from the catalog → recommend ONE with a one-line why → **the user picks** (autonomous mode: you pick, stating the why) → author that identity's file. Identities are engine-locked (no cross combos; opening one is a validation event — see dna/README.md).
-
-**Always present your recommendation and let the user pick before you author.** Don't silently default.
-
-(The full identity table lives in [CATALOG.md](CATALOG.md) — single source of truth for routing. The engine docs below describe each backend's authoring contract.)
-
-**CATALOG.md is the whole answer space here: this workflow does not search the HyperFrames component registry.** The composition workflows run `npx hyperframes catalog` before authoring a named look; this one must not. Its engines are locked compilers that consume `cinematic.json` / `theme.json` and emit the composition themselves, so a registry item — the `caption-*` blocks included — has nothing to mount into. A registry block styles text on a designed canvas; this skill burns captions into somebody's footage through a matte. When no identity fits the ask, say so and pick the nearest, rather than reaching outside the catalog.
-
-**Recommendation heuristic**: use the "Shortlisting heuristics" in [CATALOG.md](CATALOG.md) — they are identity-level (e.g. "炸" shortlists ordnance/stomp/terminal/loud and picks by WHAT should explode), never category-level. Unsure → `anchor`.
-
-- **Cinematic** → write `plan.json` for a locked template, compiled by `make-composition.cjs`.
-- **Theme** → read [themes/README.md](themes/README.md), author `theme.json`, run `scripts/render-theme.sh` (compiles + renders + plate reaction → **final_fx.mp4**).
-
----
-
-## Decision gate — RUN FIRST
-
-Probe the video and classify the scene before either mode.
+## Сначала проверь исходное видео
 
 ```bash
 ffprobe <video.mp4>                    # specs
 ffmpeg -ss <t> -i <video.mp4> -vframes 1 sample.png   # at 20/50/80%
 ```
 
-Read the samples. Refuse if:
+Не начинай обработку в следующих случаях:
 
-- Multiple speakers / hard cuts (split & render each shot, or refuse)
-- No human subject (this skill is for talking-head)
-- Under 3 seconds, **no speech**, or face never clearly visible — `transcribe.cjs` warns when audio is near-silent (Whisper hallucinates words like "Thank you." over silence); **heed it and refuse** rather than caption fabricated words
-- **Source already has burned-in captions / subtitles / heavy text graphics** — adding a second caption system conflicts and the footage ships untouched (no covering/inpainting). Burned text often appears only mid-clip: sample a **1fps contact sheet** (`ffmpeg -i in.mp4 -vf "fps=1,scale=160:-1,tile=10x5" sheet.png`), don't trust 3 spot frames.
-- **Transcript is garbage** — non-native/heavy-accent speech can transcribe into confident gibberish. Sanity-read `transcript.json` before authoring; if it doesn't parse as language, try `WHISPER_MODEL=medium` once, else refuse (a verbatim rail of fabricated words is worse than no captions).
-- Busy handheld with fast motion (matte flickers)
+- Несколько говорящих или грубые склейки — раздели на планы и обрабатывай их отдельно либо откажись.
+- В кадре нет человека; клип короче трёх секунд; нет речи; лицо ни разу не видно отчётливо. Учитывай предупреждение `transcribe.cjs` о почти бесшумной записи: Whisper способен распознать «Thank you» даже в тишине.
+- Уже есть вшитые субтитры или крупная текстовая графика: второй слой будет мешать, а удалять исходный текст нельзя. Проверь весь клип контактным листом с частотой один кадр в секунду (`ffmpeg -i in.mp4 -vf "fps=1,scale=160:-1,tile=10x5" sheet.png`). Трёх кадров недостаточно.
+- Расшифровка бессвязна. Прочитай `transcript.json`: при сильном акценте распознаватель может уверенно выдавать бессмыслицу. Один раз попробуй `WHISPER_MODEL=medium`; если результат не стал осмысленной речью, не выводи выдуманные слова.
+- Быстрое движение при съёмке с рук вызывает мерцание маски.
 
-### Pre-flight probes (cost nothing, prevent the worst failures)
+### Проверки до подготовки композиции
 
-1. **Shot-cut probe.** Sample frames at 20%, 50%, 80%. If a different subject/scene appears, **trim the clip** before the cut.
-2. **Letterbox / pillarbox probe.** Black bars on the first frame? Compute safe content rect and constrain caption placement inside it.
-3. **Luminance probe.** Sample the caption region's average luminance — `under 60` → light text reads as-is, `60-180` → add the glyph scrim, `180+` → opaque text + scrim (never bare light text). **Cinematic templates are cream+`screen` and LOCKED** — use this probe to _pick a fitting identity_ (bright scenes → `ink`, or the opaque-rail `anchor` theme), never to recolour one.
-4. **Identity recommendation by tone (you recommend; the user picks — see Step 0 + CATALOG.md).** explainer / interview / must-read words → rail/panel-surface identities; poetic / social / "cinematic" → column-flow identities by register; "炸 / 特效 / VFX" / named worlds → themed identities. When unsure → `anchor` (words read, scene safe) — but present a shortlist and let the user choose.
+1. Сравни кадры на 20, 50 и 80 % длительности. Если меняется сцена или человек, обрежь клип до склейки.
+2. При чёрных полосах сверху, снизу или по бокам вычисли полезный прямоугольник и размещай текст внутри него.
+3. Измерь среднюю яркость в области субтитров: ниже 60 достаточно светлого текста, от 60 до 180 нужна подложка под буквы, от 180 — непрозрачный текст с подложкой. Кремовые шаблоны с наложением `screen` менять нельзя. Для яркого фона лучше выбрать `ink` или непрозрачную строку `anchor`.
+4. Подбирай стиль по назначению: объяснение, интервью или обязательный к прочтению текст — строка или панель; поэтическая или кинематографическая подача — колонка по настроению; «炸 / 特效 / VFX» («взрыв / спецэффекты / VFX») или названный визуальный мир — тематический стиль. Предложи варианты, не выбирай молча.
 
----
+## Конвейер из пяти шагов
 
-## Pipeline — 5 steps
-
-```
+```text
 1. hyperframes init <project> --non-interactive --video <video.mp4> --skill=embedded-captions
-2. bash scripts/prepare.sh <project>       # matte ∥ transcribe (parallel) → safe-zones. One command.
-                                           #   → frames_fg/ transcript.json safe-zones.json
-3. [AGENT STEP — the only creative step] author a small JSON; see below by mode
-   Cinematic: author plan.json → node scripts/fill-timings.cjs → fit-fonts.cjs → make-composition.cjs
-   Theme:     author theme.json → bash scripts/render-theme.sh <project>   (compiles + renders + plate fx)
-4. node scripts/preview-frames.cjs <project>   # ~2s/frame composite previews → § Visual QA (BEFORE the render)
-5. bash scripts/render-and-composite.sh <project>  # gates → final.mp4 + history/ snapshot
-   (Theme mode: SKIP steps 3b/5 — render-theme.sh already runs compile + render-and-composite
-    + _postfx.sh; the deliverable is final_fx.mp4, final.mp4 is pre-plate-reaction)
+2. bash scripts/prepare.sh <project>       # маска и распознавание параллельно, затем safe-zones
+                                           # → frames_fg/ transcript.json safe-zones.json
+3. Подготовить JSON с творческими решениями (единственный творческий шаг):
+   Cinematic: plan.json → node scripts/fill-timings.cjs → fit-fonts.cjs → make-composition.cjs
+   Theme:     theme.json → bash scripts/render-theme.sh <project>
+4. node scripts/preview-frames.cjs <project>   # кадры для проверки до рендера
+5. bash scripts/render-and-composite.sh <project>  # проверки → final.mp4 и снимок в history/
+   Theme: шаги 3b и 5 пропустить. render-theme.sh уже выполняет сборку, рендер, композицию
+   и _postfx.sh; выдавать final_fx.mp4, поскольку final.mp4 ещё не содержит реакции фона.
 ```
 
-Step 1's `init` checks the installed skills against the latest on GitHub and updates the global set if any are out of date.
+`init` сверяет установленные skills с GitHub и обновляет глобальный комплект, если находит устаревшие версии.
 
-Step 3 differs by mode:
+### Шаг 3 для Cinematic
 
-### Step 3 — Cinematic mode (pure embed)
+1. Сначала прочитай `safe-zones.json`. Для повествовательного текста используй полосы `zones.hugLeft`/`hugRight` **вплотную к силуэту**: в стороне от него текст кажется висящим в воздухе. Дальние углы — запасной вариант. По умолчанию акцент размещается на `heroAnchor`/`heroBands.best`, по центру фигуры, с перекрытием примерно на 30–55 %. `recommendation:"fg"` переносит на передний план обычный текст; акцент остаётся за человеком, пока это допускает `heroBands.feasible`.
+2. Стиль уже выбран. Сверь его со сценой (яркость области акцента выше 150 — в пользу `ink`); условия всех десяти вариантов есть в каталоге. Базовые шрифт, палитра, смешение, движение и три фазы кульминации фиксированы. `palette`, `optics`, `lighting` из safe-zones v2 привязывают их к конкретному кадру.
+3. В `<project>/cinematic.json` укажи `"dna": "<name>"`. Делай смысловые блоки: в каждом строки по 2–5 слов с границами по смыслу, выбранная область размещения и построчный `css` только для размера, насыщенности и начертания, не для координат. Не больше одной строки с `"hero": true`; `"text"` задаёт отображаемую форму. Схема — в заголовке `scripts/make-cinematic.cjs`.
+4. `node scripts/make-cinematic.cjs <project>` преобразует блоки в `plan.json` и `index.html`. Компилятор расставляет слова по расшифровке, накапливает строки внутри блока и меняет страницу между блоками. Контекст до и после акцента образует с ним одну композицию сверху вниз по порядку речи: контекст впереди, акцент за человеком и крупнее остальных строк. Компилятор различает `apex` и `minor` и при необходимости переносит текст вперёд по safe-zones. Далее идут обычные проверки. Если блоками дизайн не выразить, можно написать `plan.json` вручную и последовательно запустить `fill-timings.cjs`, `fit-fonts.cjs`, `make-composition.cjs`.
 
-1. **Read `safe-zones.json` first.** Narration planes go in **`zones.hugLeft`/`hugRight`** — clean strips ABUTTING the silhouette (text far from the body reads as floating, not embedded; far corners are the fallback, not the default). The hero defaults to `heroAnchor`/`heroBands.best` (centered ON the subject, ~30–55% occluded). `recommendation:"fg"` moves NARRATION in front for legibility; **the hero stays embedded whenever `heroBands.feasible`** — hero-fg is the last resort.
-2. **The DNA is the identity you picked in Step 0** (CATALOG.md) — do not re-open the choice here. Sanity-check it against the scene (bright hero band luma > 150 wants `ink`; full pick guidance lives in the catalog, covering all ten incl. neon / glitch / chrome / velocity). State your pick + why; the user decides. The DNA locks type/palette/blend/motion + hero three-act; safe-zones v2 (`palette`/`optics`/`lighting`) parameterizes it to THIS scene automatically.
-3. **Author `<project>/cinematic.json`** — `"dna": "<name>"` + thought-BLOCKS, not raw groups: each block = lines of words (grouped 2–5 at clause boundaries) + the plane it stacks in + per-line `css` (size/weight/style only — no positions) + at most ONE line marked `"hero": true` (the promoted word; `"text"` for display form). Schema: `scripts/make-cinematic.cjs` header.
-4. **Compile**: `node scripts/make-cinematic.cjs <project>` — lowers blocks → plan.json → index.html. Generated for you: transcript-sequenced timings, accumulate-within-block, page-flip-between-blocks, **the hero LOCKUP** (a hero block's pre-context, HERO and post-context stack as ONE bonded composition centered on the subject — reading order top→bottom = spoken order by construction; context floats in FRONT while the hero embeds BEHIND = the depth sandwich; a mass rule keeps the hero dominating its context), apex/minor hero split, **reading order by construction**, fg fallback per safe-zones. Then the gates run as usual. _(Hand-authoring plan.json directly remains possible for designs blocks can't express — then run `fill-timings.cjs` + `fit-fonts.cjs` + `make-composition.cjs` yourself.)_
+### Шаг 3 для Theme
 
-### Step 3 — Theme mode (themed constitution)
+Сначала прочитай [themes/README.md](themes/README.md): там реестры вариантов основной подачи и кульминации, допустимые сочетания и схема `theme.json`.
 
-**Read [themes/README.md](themes/README.md) FIRST** — paradigm/setpiece registries, linkages, hard rules, and the exact `theme.json` schema.
+1. Подбери тему по характеру текста (`voice` и `when` в `themes/<name>.json`); объясни выбор и согласуй его с пользователем.
+2. Заполни `<project>/theme.json`: `dna`, `lines` (дословно, в порядке речи, по 1–5 слов; в `takeover` строка становится карточкой), `minors` (второстепенные акценты), `hero:{match}` (слово или фраза кульминации). Для отдельной встроенной надписи исключи её из `lines`; для внутристрочного акцента и `panel+redact` — оставь.
+3. `bash scripts/render-theme.sh <project>` проверяет дословную полноту при компиляции, рендерит два слоя, совмещает их и добавляет реакцию изображения. Результат — `final_fx.mp4`. Между компиляцией и рендером проверь кадры через `preview-frames.cjs`.
 
-1. **Pick a theme DNA** by content register (each `themes/<name>.json` has `voice` + `when`). State your pick + why; the user decides.
-2. **Author `<project>/theme.json`** — `dna`, `lines` (verbatim, transcript order; 1–5 words each — for `takeover` each line is one CARD), `minors` (emphasis words), `hero:{match}` (the climax word/phrase; leave it OUT of `lines` for embed setpieces, keep it IN for inline setpieces and panel+redact).
-3. **Render**: `bash scripts/render-theme.sh <project>` — compiles (verbatim-completeness gate at compile time), renders both layers, composites, applies the plate reaction → `final_fx.mp4`. Use `preview-frames.cjs` between compile and render for Visual QA.
+## Визуальная проверка до рендера
 
----
+`node scripts/preview-frames.cjs <project> [t…]` собирает кадр примерно за две секунды из реального исходного кадра, маски, нижнего текста и слоёв надписей в нужный момент времени. По умолчанию берутся интервалы групп и кульминаций. Полный рендер занимает минуты — не используй его для поиска ошибок компоновки.
 
-## Visual QA — preview BEFORE you render
+Проверь `<project>/preview/sheet.png`. Геометрические проверки не выявляют следующие дефекты:
 
-`node scripts/preview-frames.cjs <project> [t…]` composites **faithful preview frames in ~2s each** (caption layers screenshotted at seek-time + real video frame + matte occlusion + rail overlay = what the final composite will look like at that moment). Default samples = each group/climax window. A full render costs minutes — never use it to _discover_ layout problems.
+1. Светлый текст теряется на окне, небе или вывеске: перемести его или смени стиль (для яркой сцены — `ink`).
+2. Надпись закрывает текст или графику исходника либо накладывается на другую группу.
+3. Вертикальный порядок чтения не совпадает с речью: акцент не должен быть ниже слов, произнесённых позже.
+4. Кульминация мелкая или висит сбоку вместо крупного слова за фигурой с перекрытием около 30–55 %.
+5. Вместо одной уравновешенной полосы или колонки — разрозненные фрагменты, тесные поля или обрезанные буквы.
 
-Check the previews (`<project>/preview/sheet.png`) against this list — these are the failures the geometric gates **cannot** catch:
+Затем пройди пять проверок из [references/reference-bar.md](references/reference-bar.md): выразительность кадра как плаката, достаточный масштаб решения, иерархия с первого взгляда, связь надписи со сценой и паузы без визуального события. Для готовности нужны обе проверки.
 
-1. **Washout** — light text over a bright region (window/sign/sky): unreadable → move the plane or change DNA/mode (bright scene → `ink`).
-2. **Text-on-text** — captions over the scene's own text/graphics, or two caption groups colliding.
-3. **Reading order** — on-screen vertical order must match spoken order; the hero must not sit below later words.
-4. **Hero presence** — the climax should be BIG and visibly behind the subject (~30–55% occluded), not a floating label in a margin.
-5. **Balance** — one coherent column/band, not scattered fragments; margins breathing; nothing clipped.
+Для публичного результата полезен независимый взгляд. Если есть sub-agent, дай ему **только** лист кадров и контрольный список, попроси для каждого кадра `PASS` либо `FIX` с конкретным исправлением. Внеси правки в `plan.json` или `theme.json`, пересобери и повтори просмотр. Полный рендер делай один раз после успешной проверки.
 
-Then the **5 positive checks** in [references/reference-bar.md](references/reference-bar.md) (poster test · timid test · one-glance hierarchy · scene handshake · dead-air audit) — the failure list keeps a render from being broken; the positive list is what makes it _designed_. Ship when both pass.
+## Реестр DNA: десять визуальных стилей
 
-**Fresh-eyes review (recommended for anything user-facing):** you have confirmation bias about your own layout. If you can spawn a subagent, give it ONLY the preview sheet + this checklist and ask for PASS/FIX verdicts per frame ("review these caption previews against the 5-point checklist; answer PASS or the specific fix per frame"). Apply fixes in plan.json / theme.json, recompile, re-preview — each loop costs seconds. Render once, when the previews pass.
+Оба режима используют [dna/](dna/README.md). Цвет акцента берётся из кадра, контактная тень учитывает измеренное направление света, размытие — глубину, а амплитуда кульминации — среднеквадратичную громкость речи.
 
----
+| DNA | Характер | Сцена | Визуальный приём |
+|---|---|---|---|
+| `cream` | Тёплая премиальность | Тёмная или средняя по яркости, тёплая | Inter, кремовый цвет, `screen`, светящееся появление; преемник `cinematic-cream`. |
+| `ink` | Премиальность | Светлая, яркость > 150 | Почти чёрный текст с умножением, будто напечатанный на стене. |
+| `editorial` | Журнальная подача | Фэшн, поэзия, рефлексия | Bodoni Moda; акцент строчными буквами курсивом. |
+| `keynote` | Премиальная технологичность | Продукт, запуск | Плотный белый Inter 800 неподвижно по центру. |
+| `documentary` | Строгость | Интервью, серьёзная тема | Плавное проявление текста без отдельной кульминации. |
+| `loud` | Энергия | Спорт, соцсети | Anton, цвет из кадра, удар и волна; основной текст впереди (`bodyLayer: fg`). |
+| `neon` | Неон | Тёмные ночные или технологичные сцены | Электрически-голубая вывеска: мерцание при включении, акцент загорается. |
+| `glitch` | Цифровая резкость | ИИ, цифровая эстетика | Разнесённые RGB-копии сходятся в момент удара под механический ритм. |
+| `chrome` | Броская роскошь | Y2K, мода, клипы | Жидкометаллический градиент и один проход блика во время удержания. |
+| `velocity` | Скорость | Спорт, автомобили, фитнес | Каждое слово входит по собственному вектору движения со шлейфом и наклоном. |
 
-## The DNA registry — ten visual languages (replaces the template catalog)
+Учитывай `heroAnchor.bandLuma` и `palette.temperature` из `safe-zones.json` вместе с характером текста; правило выбора — в [dna/README.md](dna/README.md). В `cinematic.json` задаётся `"dna": "<name>"`. Движок сам строит три фазы кульминации: приглушает одновременно видимые надписи, вводит буквы с амплитудой по громкости речи, затем оставляет свечение и лёгкую пульсацию до ухода.
 
-Both modes draw from **[dna/](dna/README.md)** — ten art-directed visual languages that **parameterize per scene** (accent sampled from the footage, contact shadow along the measured light direction, depth-match blur, RMS-coupled hero amplitude):
+Старое `plan.template:"cinematic-cream"` автоматически соответствует `dna:"cream"`. Архив из 54 шаблонов не входит в навык. Справочник видов движения `_motion.md` остался.
 
-| DNA             | Register       | Scene fit                                       | Voice                                                                                              |
-| --------------- | -------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| **cream**       | premium-warm   | dark/mid warm scenes                            | Inter + warm cream + screen; glowing emergence hero (successor of cinematic-cream)                 |
-| **ink**         | premium        | **bright scenes (luma > 150)**                  | near-black multiply — type printed ON the wall; the bright-scene answer                            |
-| **editorial**   | editorial-luxe | introspective / fashion / poetic                | Bodoni Moda, lowercase-italic hero — magazine elegance                                             |
-| **keynote**     | tech-premium   | product / launch                                | opaque white Inter 800, dead-center stillness                                                      |
-| **documentary** | formal         | interview / serious                             | burn-in reveals, no hero — gravitas IS the style                                                   |
-| **loud**        | loud           | hype / sport / social                           | Anton + scene-sampled accent, single-unit slam + ripple; body ANNOUNCES in front (`bodyLayer: fg`) |
-| **neon**        | loud-neon      | neon-noir / nightlife / tech-noir (dark scenes) | electric-cyan signage, ignition flicker, the hero powers ON like a sign                            |
-| **glitch**      | loud-neon      | digital / hacker / AI                           | RGB-split echoes snap together on landing; machine-percussive timing                               |
-| **chrome**      | loud-luxe      | Y2K / fashion-tech / music                      | liquid-metal gradient hero + one sheen sweep during the hold                                       |
-| **velocity**    | loud-sport     | sport / auto / fitness                          | every word arrives along its motion vector (streak+skew), hero passes with speed trails            |
+## Как сузить выбор: тон, план и площадка
 
-Pick by `safe-zones.json` (`heroAnchor.bandLuma`, `palette.temperature`) × content register — [dna/README.md](dna/README.md) has the decision rule. Authoring: `cinematic.json` takes `"dna": "<name>"`.
+Классифицируй клип по трём признакам. Это вход для отбора в [CATALOG.md](CATALOG.md), а не отдельный выбор движка.
 
-The engine generates the **hero three-act** from the DNA (no authoring needed): co-visible captions dim (setup) → per-letter entrance with amplitude ∝ spoken loudness (impact) → breathe + glow until exit (afterglow).
+- **Тон:** документальный, разговорный, энергичный, поэтический, презентационный, расследовательский, музыкальный клип.
+- **План:** крупный (лицо и плечи), средний (торс), общий (фигура целиком), монтаж из разных планов.
+- **Площадка:** вертикаль 9:16 для TikTok/IG/Shorts, горизонталь 16:9 для YouTube/веба, квадрат 1:1, эфир.
 
-(Legacy: `plan.template:"cinematic-cream"` maps to `dna:"cream"` automatically. The retired 54-template library is archived outside this repo and is not distributed with the skill; `_motion.md` remains in-skill as the motion-verb reference catalog.)
+Сверь терминологию по [матрице классификации](references/direction-catalog.md), затем вернись в [CATALOG.md](CATALOG.md).
 
----
+## Композиция встроенной надписи
 
-## Aesthetic decision — tone × shot × platform (input to the catalog shortlist, NOT a second router)
+Перед подготовкой встроенного акцента в Cinematic (`plan.json`) или Standard (`index.html`) прочитай [references/composition-craft.md](references/composition-craft.md). Там описаны роли фраз в расшифровке, группировка слов, планы глубины и свободные зоны, согласованность расположения, кульминация и читаемость, интервалы по краям, трёхшаговая оценка перекрытия, накопление и удержание строк. Для обычной нижней строки достаточно [references/rail.md](references/rail.md).
 
-Classify the clip on 3 axes and feed the result into CATALOG.md's shortlisting — this section never picks a mode/engine by itself:
+## Справочники
 
-**Tone** (what feel does the content have?)
+| Документ | Когда читать |
+|---|---|
+| [references/rail.md](references/rail.md) | Спецификация нижней строки, которой передаётся большая часть речи. |
+| [references/composition-craft.md](references/composition-craft.md) | Группировка фраз, кульминации и перекрытие фигурой. |
+| [dna/README.md](dna/README.md) | Подбор одного из десяти стилей под сцену. |
+| [references/reference-bar.md](references/reference-bar.md) | Визуальные ориентиры для каждого регистра и пять качественных проверок. |
+| [references/aesthetic-principles.md](references/aesthetic-principles.md) | 18 эстетических принципов; ориентир — сделать выразительнее Veed AI. |
+| [references/motion-vocabulary.md](references/motion-vocabulary.md) | Десять типов движения и соответствие тона таймингу. |
+| [references/direction-catalog.md](references/direction-catalog.md) | Десять вариантов художественного решения и матрица тон × план × площадка. |
+| [references/anti-patterns.md](references/anti-patterns.md) | Известные ошибки CoreML, переноса строк и изменения межбуквенного расстояния. |
+| [references/scene-types.md](references/scene-types.md) | Четыре условия для размещения текста на поверхности стены. |
+| [references/layout-heuristics.md](references/layout-heuristics.md) | Позиция текста, свободные зоны, три условия для размещения над головой, расчёт боковых полос. |
+| [references/typography-presets.md](references/typography-presets.md) | Матрица размера шрифта и ширины колонки, исходные значения. |
+| [references/caption-grouping.md](references/caption-grouping.md) | Группировка слов по паузам и границам фраз. |
+| [references/failure-modes.md](references/failure-modes.md) | Редкие ошибки реализации. |
+| [references/bespoke-vs-presets.md](references/bespoke-vs-presets.md) | Почему пресетов бывает недостаточно и как адаптировать шаблон. |
 
-- documentary | conversational | energetic | poetic | keynote | investigative | music-video
+Сначала прочитай эстетические принципы и каталог художественных решений; остальные справочники открывай по задаче.
 
-**Shot** (what's the framing?)
+## Обязательные ограничения
 
-- close-up (head + shoulders) | mid-shot (torso+) | wide (full body+) | cut-montage (mixed shots)
+- **Лицо:** не допускай непрерывного полного перекрытия. В каждом окне 0,3 с не менее 30 % ограничивающего прямоугольника лица должно оставаться открытым.
+- **Контраст:** финальный рендер проверяется по WCAG. При ошибке исправь палитру.
+- **Воспроизводимость:** не используй `Math.random()`, `Date.now()` и `repeat:-1`.
+- **Исходное видео:** не накладывай на весь основной план цветокоррекцию, дуплекс, затемнение, виньетку или строки развёртки. Текстура неона или CRT относится к элементу надписи, а не ко всему кадру.
+- **Доля акцентов:** в объяснении и видео с говорящим человеком начинай с нижней строки. Не более одного `embed` на предложение или смысловой такт, без соседних или одновременно видимых акцентов; между ними минимум одна доля. На весь клип не более одного `apex`, но кульминационное слово может быть у каждого смыслового блока.
+- **Маска выделяет человека:** используется `hyperframes remove-background`, модель `u2net_human_seg` (Apache-2.0). Тонкая стойка микрофона обычно не входит в маску; большой предмет около человека (телескоп, настольная установка) может попасть в неё и перекрыть надпись. Предмет в руке, наоборот, иногда выпадает. Проверь `frames_fg/` в 2–3 разных момента; сверяй и `frames_bg`, поскольку лишний предмет может сместить `heroAnchor`.
+- **Safe-zones не распознаёт реквизит:** зоны оцениваются по яркости и перекрытию фигурой. В «чистой» полосе может быть экран или микрофон, а лишний объект в маске смещает `heroAnchor.centerXPct`. Для каждой выбранной полосы извлеки кадр; если видишь предмет, измерь его границы и сдвинь или сузь надпись. `peakLuma` выявляет только движущиеся яркие объекты.
+- **Границы кадра:** Cinematic останавливается при выходе текста за край. В Standard `check-overflow.cjs` выдаёт предупреждение: изучи его. Исключение — намеренный выход за край.
+- **Читаемость:** каждая надпись видна не менее 0,5 с.
+- **Синхронизация:** времена слов должны совпадать с `transcript.json` с точностью до 80 мс; сдвиг на 500 мс уже разрушает эффект. Cinematic запускает `check-timing.cjs --strict` через `render-and-composite.sh`. Theme при компиляции последовательно сопоставляет слова и проверяет дословную полноту; расхождение — ошибка сборки. Не объединяй несколько слов в одну запись с одним временем начала и конца (`"FUTURE OF"`, `IT` и `ALL` через перенос): второе слово появится раньше речи. Используй отдельные записи и естественный перенос через CSS `white-space`, а не `<br>`. Замены вроде `"15%"` вместо `"fifteen percent"` регистрируй в `CREATIVE_SUBS` внутри `check-timing.cjs`.
+- **Интервалы групп:** для каждой группы `group.in ≤ min(word.start)` и `group.out ≥ max(word.end)`. Если контейнер открывается позже первого слова, оно опаздывает; наблюдалась задержка в 800 мс. Это проверяет валидатор.
+- **Наложение групп:** группы не должны одновременно занимать одну область. По умолчанию разведи их по вертикали. Другой вариант — закрыть первую до начала следующей (`out` первой ≤ `in` следующей). Для осознанной многослойной типографики укажи `"allow_overlap": true` у одной группы. Валидатор оценивает вертикальные границы по CSS.
+- **Очень светлый фон:** при яркости >180 кремовый текст с `screen` теряется. Дизайн Cinematic фиксирован; выбери `ink` или непрозрачный `anchor` вместо ручного перекрашивания.
+- **Анимация текста:** не анимируй `letter-spacing` и `filter:blur` при появлении слова: перерасчёт `inline-block` вызывает скачки строк.
+- **Маска только на CPU:** не используй CoreML. Смешанная точность в onnxruntime CoreML EP портила альфа-канал лица в прежнем RVM-движке. При 1080p скорость примерно 2 кадра/с, то есть 2–3 минуты на 10 секунд видео. Учитывай это на длинных клипах.
 
-**Platform** (where will it play?)
+## Зависимости
 
-- 9:16 portrait (TikTok/IG/Shorts) | 16:9 landscape (YouTube/web) | 1:1 square | broadcast export
+- Собранный `hyperframes` (`packages/cli/dist/cli.js`). Порядок поиска: `HYPERFRAMES_ROOT` → корень репозитория, если skill входит в hyperframes → `~/Downloads/hyperframes`. Сборка: `bun install && bun run build`.
+- Основной стек — Node. Для пословной расшифровки и выравнивания `transcribe.cjs` запускает WhisperX через `uvx whisperx`; если уже есть пословный `transcript.json`, он может использоваться как запасной вариант. В теме `drawon` во время компиляции выполняется `python3 scripts/gen-stroke-path.py`. Ручная установка Python-пакетов не нужна.
+- Выделение фигуры — команда HyperFrames `remove-background`, операции с изображениями и альфа-каналом — `sharp`, вёрстка, перекрытия и границы — `puppeteer`; также нужен `ffmpeg`. Скрипты находят зависимости в рабочей копии HyperFrames.
+- `matte.cjs` и `transcribe.cjs` находят `source.mp4`, видео по маске имён или путь в `hyperframes.json`. После `hyperframes init --video X.mp4` переименование не требуется.
+- `matte.cjs` использует исходную частоту кадров и сохраняет её в `matte.fps`; `render-and-composite.sh` берёт это значение для покадрового совмещения.
+- Весов модели в комплекте нет. При первом запуске `remove-background` загрузит `u2net_human_seg` (~168 МБ, Apache-2.0) в `~/.cache/hyperframes/background-removal/models/`. На новой машине для этого нужен доступ в сеть.
 
-Cross-reference in [references/direction-catalog.md § Classification matrix](references/direction-catalog.md) for direction language — then return to [CATALOG.md](CATALOG.md) to shortlist identities (this matrix informs the shortlist; the catalog is the only routing surface).
-
-## Composition craft (embed track) — read before embedding
-
-The full **embed-track** playbook lives in **[references/composition-craft.md](references/composition-craft.md)**: transcript role-annotation, phrase grouping, planes & clean-zone anchoring, zone coherence, climax pop & readability, edge-breathing, the occlusion 3-step judgement, and accumulation/persistence. It governs how a _promoted_ phrase sits INTO the scene — read it before authoring any embed (Cinematic `plan.json` or Standard `index.html`). The default **rail** track has its own, much simpler spec → **[references/rail.md](references/rail.md)**.
-
----
-
-## Shared knowledge
-
-| Doc                                                                      | What                                                                                                                               |
-| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| [references/rail.md](references/rail.md)                                 | **The rail track** — standard lower-third subtitle spec (the default; carries most text).                                          |
-| [references/composition-craft.md](references/composition-craft.md)       | **The embed-track playbook** — grouping, planes, climax pop, occlusion judgement, accumulation/persistence. Read before embedding. |
-| [dna/README.md](dna/README.md)                                           | **The DNA registry** — ten scene-parameterized visual languages; how to pick.                                                      |
-| [references/reference-bar.md](references/reference-bar.md)               | **The taste bar** — per-register world-class references + the 5 positive checks.                                                   |
-| [references/aesthetic-principles.md](references/aesthetic-principles.md) | **The 18 rules.** Beat Veed AI on taste. Read first.                                                                               |
-| [references/motion-vocabulary.md](references/motion-vocabulary.md)       | 10 named motion primitives + tone→timing lookup                                                                                    |
-| [references/direction-catalog.md](references/direction-catalog.md)       | 10 ship-ready aesthetics + tone×shot×platform matrix                                                                               |
-| [references/anti-patterns.md](references/anti-patterns.md)               | Bugs already locked out (CoreML, letter-spacing reflow, etc.)                                                                      |
-| [references/scene-types.md](references/scene-types.md)                   | When a wall surface is usable (4 conditions)                                                                                       |
-| [references/layout-heuristics.md](references/layout-heuristics.md)       | Plane positioning, clean-zone selection, crown 3 conditions, pillarbox math                                                        |
-| [references/typography-presets.md](references/typography-presets.md)     | Font-size × column-width matrix (starting points)                                                                                  |
-| [references/caption-grouping.md](references/caption-grouping.md)         | Word → group rules (pauses, sentence boundaries)                                                                                   |
-| [references/failure-modes.md](references/failure-modes.md)               | Long tail of dev gotchas                                                                                                           |
-| [references/bespoke-vs-presets.md](references/bespoke-vs-presets.md)     | Why presets fail sometimes; clone-and-tweak pattern                                                                                |
-
-**Read the aesthetic principles and direction catalog FIRST.** Everything else is implementation detail.
-
----
-
-## Non-negotiables
-
-- **Face must never be 100%-covered continuously** — every 0.3s window, face bbox ≥30% uncovered.
-- **WCAG contrast** — final render lints; fix palette if it fails.
-- **Deterministic** — no `Math.random()`, no `Date.now()`, no `repeat:-1`.
-- **Never grade/recolor the video.** The footage ships untouched — captions are the only addition. No full-frame scanlines / duotone / darken / vignette over the a-roll. neon-noir/CRT texture belongs _inside_ a caption element, not over the whole frame.
-- **Rail-first for talking-head / explainer.** Don't embed the whole transcript — most text is the rail; embed only peaks. Embedding everything is the default mistake.
-- **Embed is scarce + spaced.** ≤1 embed per sentence/beat, never two adjacent or co-visible, ≥ a beat apart, at most one `apex`. climax = per-beat peak, **not** "the single payoff of the entire clip."
-- **Matte = the PERSON (hyperframes `remove-background`, u2net_human_seg, Apache-2.0).** Human segmentation by intent, but not surgically: thin offset furniture (mic boom arms) is usually excluded — captions render over it, behind the person — while large salient objects NEAR the subject (a telescope, a desk rig) can still leak into the matte and occlude captions. Objects HELD by the subject (products, phones) may drop out intermittently, letting captions pass in front. NEVER assume: sample `frames_fg/` at 2-3 timestamps before placing the hero, and prefer hero positions clear of any leaked furniture (`heroAnchor` can be skewed by leaks — cross-check against frames_bg).
-- **safe-zones is PROP-BLIND — eyeball every band you use.** Zones/heroBands score _subject_ occlusion + luma only: a mic, telescope, or screen sitting inside a "clean" zone is invisible to them (and a prop leaking INTO the matte skews `heroAnchor.centerXPct` off the person). Before authoring, extract ONE frame of each band you intend to use; if a prop lives there, measure its bbox and move/shrink the plane. Two real cases shipped clean only because the agent did exactly this. (Auto prop-saliency is a known gap; zones' `peakLuma` only catches _moving_ bright objects.)
-- **Captions stay on-frame.** Cinematic mode hard-gates frame-overflow; Standard mode runs `check-overflow.cjs` as a WARNING (intentional bleed is the only exception — read the warning).
-- **Each caption ≥ 0.5s on screen** — shorter = unreadable.
-- **Word timings must match transcript.json within 80ms** — a caption firing 500ms off-beat destroys the scene illusion. Cinematic runs `check-timing.cjs --strict` before rendering (via render-and-composite.sh); THEME mode enforces the same timings at compile time instead (make-theme's sequential transcript matcher + verbatim completeness gate — drift is a compile error). Never pack multiple transcript words into one entry (e.g. `"FUTURE OF"` or an `IT` + line-break + `ALL` stack with one start/end) — the second word inherits the first's timestamp and fires early. Split them into separate word entries with their own timings, even if you want them on the same visual line (use CSS `white-space` / natural wrap instead of `<br>`). Creative substitutions where caption text ≠ transcript (e.g. `"15%"` replacing `"fifteen percent"`) are supported — register them in `CREATIVE_SUBS` inside `check-timing.cjs`.
-- **Group windows must envelop their words** — `group.in ≤ min(word.start)` and `group.out ≥ max(word.end)` for every group. If `group.in` is later than a word's start, the word is silently delayed until the container mounts (we've shipped 800ms lag bugs from this). The validator enforces this.
-- **No two caption groups may overlap in both time AND screen region** — overlapping-in-time captions create text-on-text pileups. Options: (a) **spatial separation** — place each group in a non-overlapping vertical band so they can coexist (memory-wall cascade style); (b) **handoff** — set the earlier group's `out` ≤ the next group's `in` so only one is on screen; (c) **deliberate layered typography** — add `"allow_overlap": true` on one of the groups to silence the validator. The validator estimates each group's vertical bbox from its CSS and flags collisions. Pick (a) by default — it's what makes cinematic-cream feel like a poem accumulating, not a subtitle track replacing itself.
-- **Screen-blend fails on bright backgrounds (>180 luminance).** **Cinematic** templates are cream + `screen` and that DNA is **locked** (the plan can't recolour them) → on a bright backdrop they wash out, so pick `ink` (letterpress built FOR bright surfaces) or the `anchor` theme (opaque rail surface) rather than overriding a look.
-- **Don't animate `letter-spacing` or `filter:blur` on word entrance** — inline-block reflow causes line-jumps.
-- **CoreML banned for matting** — the onnxruntime CoreML EP's mixed-precision partitioning corrupted face alpha (observed with the previous RVM engine; don't re-try it). Matting is CPU-only (~2 fps @1080p ≈ 2-3 min per 10s clip; budget for it on long clips).
-
----
-
-## Dependencies
-
-- **hyperframes**, built (`packages/cli/dist/cli.js`). Scripts auto-resolve the checkout: `HYPERFRAMES_ROOT` env → repo root if this skill ships _inside_ hyperframes → `~/Downloads/hyperframes`. Build with `bun install && bun run build`.
-- **Node-first; two Python touchpoints via `uvx` (no manual installs):** transcription runs WhisperX through `uvx` (word-level timings; falls back per SKILL §transcription), and Theme's `drawon` setpiece shells `python3 scripts/gen-stroke-path.py` at compile time. Everything else runs on the toolchain hyperframes already ships: matting via the hyperframes CLI's **`remove-background`** (u2net_human_seg; weights auto-download once, ~168 MB, to `~/.cache/hyperframes/`), image/alpha math via **`sharp`**, layout/occlusion/overflow via **`puppeteer`**, plus **`ffmpeg`**. The scripts auto-resolve these from the hyperframes checkout — nothing extra to install.
-- **Transcription = WhisperX via `uvx`** (word-level timings + alignment; no manual install — `transcribe.cjs` drives `uvx whisperx`). Falls back to an existing word-level `transcript.json` if present.
-- **Source video** — `matte.cjs` / `transcribe.cjs` auto-resolve `source.mp4` (or glob the clip / read `hyperframes.json`), so `hyperframes init --video X.mp4` needs no manual rename.
-- **fps** — `matte.cjs` extracts at the source's native rate and records `matte.fps`; `render-and-composite.sh` uses that so the matte stays frame-aligned.
-- Matting weights are NOT bundled: `matte.cjs` shells the hyperframes CLI's `remove-background`, which downloads u2net_human_seg (~168 MB, Apache-2.0) once to `~/.cache/hyperframes/background-removal/models/`. First prepare on a fresh machine needs network for that one download.
-
-If a hard dependency is missing, STOP and ask the user — don't silently skip steps.
+Если обязательная зависимость недоступна, остановись и спроси пользователя. Не пропускай шаги молча.

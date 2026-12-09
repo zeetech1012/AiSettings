@@ -4,58 +4,38 @@ name: handoff-resume
 ---
 
 <!-- AiSettings: local import, 2026-10-19. -->
-> Project instructions take precedence over this imported procedure. Store project documentation
-> in the configured knowledge base; do not create repository notes. Handoff uses one local
-> gitignored HANDOFF.md. Discover actual tool schemas and runtime support before execution.
+> Инструкции проекта важнее импортированной процедуры. Документацию храни в настроенной базе знаний, не создавай заметок в репозитории. Для передачи работы используй один локальный `HANDOFF.md` под gitignore. Проверяй схемы инструментов и возможности клиента перед вызовом.
 
+Продолжи работу по handoff предыдущего агента. По умолчанию используй один локальный `HANDOFF.md` в корне проекта под gitignore: без копий в vault, изменений индексов и журнала вики. Первым делом сверь ветку.
 
-Use one local gitignored HANDOFF.md in the project root. Replace the previous handoff; do not create vault copies or update wiki indexes/logs. On resume verify the branch first.
+## 1. Найти и прочитать handoff
 
+Если в `$ARGUMENTS` передан путь, прочитай указанный файл. Иначе ищи `HANDOFF.md` в текущем каталоге. Если его нет, спроси путь у пользователя. Прочитай файл **целиком**.
 
-Resume work from a handoff created by another AI agent.
+## 2. Сверить состояние репозитория
 
-## 1. Find and Read the Handoff
+Выполни `git status` и `git log --oneline -3`. Совпадает ли ветка с указанной в handoff? Появились ли новые коммиты? Есть ли незакоммиченные изменения, которых в handoff нет?
 
-Look for the handoff document:
-- If `$ARGUMENTS` is provided, read that path
-- Otherwise, check for `HANDOFF.md` in the current directory
-- If not found, ask the user for the path
+При существенном расхождении перечисли изменения и спроси: «Продолжать с учётом этого handoff или сначала уточним, что изменилось?»
 
-Read the entire handoff document carefully.
+## 3. Кратко сообщить результат
 
-## 2. Verify State Hasn't Drifted
+Не пересказывай весь файл. Используй форму:
 
-Run `git status` and `git log --oneline -3` to check:
-- Is the branch the same as documented?
-- Have there been commits since the handoff was created?
-- Are there uncommitted changes not mentioned in the handoff?
-
-If state has drifted significantly, warn the user:
-> "The repo has changed since this handoff was created. [describe changes]. Should I proceed with the handoff context anyway, or would you like to describe what changed?"
-
-## 3. Summarize to the User
-
-Give a brief summary (not the whole document):
-
-```
-Resuming from handoff: [title]
-
-Goal: [1 sentence]
-Status: [X of Y tasks complete]
-Next: [First item from Resume Instructions]
-
-Ready to continue?
+```text
+Возобновляю работу: [название handoff]
+Цель: [одно предложение]
+Статус: [выполнено X из Y задач]
+Далее: [первый шаг из Resume Instructions]
+Продолжаем?
 ```
 
-## 4. Heed the Warnings
+## 4. Учесть предупреждения
 
-Pay special attention to:
-- **Failed Approaches** - Don't repeat these mistakes
-- **Warnings** - Respect gotchas from the previous agent
-- **Key Decisions** - Follow established patterns unless user asks to change
+- **Failed Approaches** — не повторяй уже испытанные неудачные подходы.
+- **Warnings** — учитывай ограничения, которые обнаружил предыдущий агент.
+- **Key Decisions** — сохраняй принятые решения, если пользователь не попросил их пересмотреть.
 
-## 5. Continue the Work
+## 5. Продолжить работу
 
-Start with the first item in "Resume Instructions" unless the user redirects.
-
-If the handoff is unclear on something critical, ask the user rather than guessing.
+Начни с первого пункта **Resume Instructions**, если пользователь не задал другое направление. Когда неясность влияет на следующий шаг, спроси, а не угадывай.

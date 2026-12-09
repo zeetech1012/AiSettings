@@ -4,28 +4,22 @@ name: handoff-quick
 ---
 
 <!-- AiSettings: local import, 2026-10-19. -->
-> Project instructions take precedence over this imported procedure. Store project documentation
-> in the configured knowledge base; do not create repository notes. Handoff uses one local
-> gitignored HANDOFF.md. Discover actual tool schemas and runtime support before execution.
+> Инструкции проекта важнее импортированной процедуры. Документацию храни в настроенной базе знаний, не создавай заметок в репозитории. Для передачи работы используй один локальный `HANDOFF.md` под gitignore. Проверяй схемы инструментов и возможности клиента перед вызовом.
 
+Для простой задачи или быстрой передачи контекста запиши в `HANDOFF.md` только самое необходимое. По умолчанию это единственный файл в корне проекта под gitignore. Замени прежний handoff; не делай копий в vault и не обновляй индексы или журнал вики. При возобновлении сначала сверь ветку.
 
-Use one local gitignored HANDOFF.md in the project root. Replace the previous handoff; do not create vault copies or update wiki indexes/logs. On resume verify the branch first.
-
-
-Create a minimal `HANDOFF.md` with only the essentials. Use this for simple tasks or quick context transfers.
-
-Output this exact format (fill in the brackets):
+Используй этот формат, подставив значения вместо текста в квадратных скобках:
 
 ```markdown
-# Handoff: [task in 5 words or less]
+# Handoff: [задача, не более пяти слов]
 
-**Goal**: [one sentence]
+**Goal**: [одно предложение]
 
-**Done**: [comma-separated list of completed items, or "Nothing yet"]
+**Done**: [что завершено, через запятую; если ничего — «Пока ничего»]
 
-**Next**: [the single most important next step]
+**Next**: [один самый важный следующий шаг]
 
-**Watch out**: [one key warning, or "Nothing special"]
+**Watch out**: [одно важное предупреждение или «Особых замечаний нет»]
 ```
 
-That's it. No extras. Save to `HANDOFF.md` or the path in `$ARGUMENTS`.
+Не добавляй других разделов. Сохрани в `HANDOFF.md` или по явно указанному в `$ARGUMENTS` пути.

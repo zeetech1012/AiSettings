@@ -5,148 +5,77 @@ name: handoff-create
 ---
 
 <!-- AiSettings: local import, 2026-10-19. -->
-> Project instructions take precedence over this imported procedure. Store project documentation
-> in the configured knowledge base; do not create repository notes. Handoff uses one local
-> gitignored HANDOFF.md. Discover actual tool schemas and runtime support before execution.
+> Инструкции проекта важнее импортированной процедуры. Документацию храни в настроенной базе знаний, не создавай заметок в репозитории. Для передачи работы используй один локальный `HANDOFF.md` под gitignore. Проверяй схемы инструментов и возможности клиента перед вызовом.
 
+Создай `HANDOFF.md`, по которому другой агент сможет продолжить работу без истории разговора. По умолчанию это один локальный файл в корне проекта под gitignore. Новый handoff заменяет предыдущий. Не создавай копий в vault, не обновляй индексы и журналы вики. При возобновлении работы сначала сверяется ветка.
 
-Use one local gitignored HANDOFF.md in the project root. Replace the previous handoff; do not create vault copies or update wiki indexes/logs. On resume verify the branch first.
+## Сначала собери контекст
 
+- `git status` — ветка и незакоммиченные изменения.
+- `git diff --stat` — какие файлы изменены.
+- `git log --oneline -5` — последние коммиты и их связь с этой сессией.
 
-Create a `HANDOFF.md` file that enables ANY AI coding agent to continue this work seamlessly.
+Из разговора извлеки исходную цель, готовые результаты, предпочтения пользователя, принятые решения и их причины. Отдельно запиши **что пробовали, но не сработало**, тексты ошибок и как их удалось устранить: следующий агент не должен тратить время на тот же путь.
 
-## Gather Context First
+## Составь документ
 
-Run these commands to understand current state:
-- `git status` - see uncommitted changes
-- `git diff --stat` - see what files changed
-- `git log --oneline -5` - recent commits from this session
-
-Review the conversation history to extract:
-- The original task/goal
-- What was completed
-- **What was tried and didn't work** (critical - saves hours)
-- Key decisions and their rationale
-- User preferences expressed during the session
-- Error messages encountered and how they were resolved
-
-## Write HANDOFF.md
-
-Use this structure (omit empty sections, but NEVER omit Failed Approaches if any exist):
+Используй структуру ниже. Пустые разделы можно опустить, **кроме `Failed Approaches`**: если неудачных попыток не было, так и напиши.
 
 ```markdown
-# Handoff: [Brief Task Title]
+# Handoff: [краткое название задачи]
 
-**Generated**: [date/time]
-**Branch**: [git branch]
+**Generated**: [дата и время]
+**Branch**: [ветка]
 **Status**: [In Progress / Blocked / Ready for Review]
 
 ## Goal
-
-[1-2 sentences: what the user wants to achieve]
+[Чего хочет пользователь, в одном-двух предложениях.]
 
 ## Completed
-
-- [x] [Specific completed item]
-- [x] [Another completed item]
+- [x] [Конкретный завершённый результат.]
 
 ## Not Yet Done
-
-- [ ] [Remaining task - be specific]
-- [ ] [Another remaining task]
+- [ ] [Конкретная оставшаяся задача.]
 
 ## Failed Approaches (Don't Repeat These)
-
-[IMPORTANT: Always include this if anything was tried and abandoned. Be specific:]
-- What was attempted
-- Why it failed (error message, performance issue, design flaw)
-- Why the current approach is better
-
-Example:
-> Tried using passport.js for OAuth but it conflicted with existing Express middleware (req.user was undefined). Switched to oauth4webapi which works directly with fetch.
+[Что пробовали, почему не подошло, текст ошибки и почему выбрали другой подход.]
 
 ## Key Decisions
-
-| Decision | Rationale |
-|----------|-----------|
-| [Choice made] | [Why this approach] |
+| Решение | Основание |
+|---|---|
+| [Что выбрали] | [Почему] |
 
 ## Current State
-
-**Working**: [What's functional right now]
-
-**Broken**: [What's not working, error messages if relevant]
-
-**Uncommitted Changes**: [Summary of unstaged/staged changes]
+**Working**: [что работает сейчас]
+**Broken**: [что не работает; при наличии — ошибка]
+**Uncommitted Changes**: [изменения в индексе и рабочем дереве]
 
 ## Files to Know
-
-| File | Why It Matters |
-|------|----------------|
-| `path/to/key/file.ts` | [Brief description] |
+| Файл | Зачем нужен |
+|---|---|
+| [путь относительно корня] | [роль файла] |
 
 ## Code Context
-
-[Include actual code the next agent needs. Don't describe - show:]
-
-**Key interfaces/signatures** (so the agent knows how to call/modify them):
-```typescript
-// Example: hook signature
-function useAuth(): { user: User | null; login: (creds: Credentials) => Promise<void> }
-```
-
-**API request/response shapes** (if backend work):
-```json
-// POST /api/resource - example response
-{ "id": 123, "status": "created" }
-```
-
-**Non-obvious logic** (anything tricky that isn't self-documenting)
+[Реальные сигнатуры, формы запросов и ответов, неочевидные детали реализации.]
 
 ## Resume Instructions
-
-[Be extremely specific. Not "test the feature" but step-by-step with expected outcomes:]
-
-1. [Setup step if needed - migrations, env vars, etc.]
-2. [First action with exact command or file to edit]
-3. [Verification step with expected outcome]
-   - Expected: [what should happen]
-   - If it fails: [what to check]
-
-Example:
-1. Run `alembic upgrade head` to apply migrations
-2. Start server: `./start.sh`
-3. Test login flow: POST to /api/login with test@example.com / testpass
-   - Expected: 200 response with { token: "..." }
-   - If 401: Check user exists in DB
+1. [Подготовка, если нужна.]
+2. [Первое действие с конкретной командой или именем файла.]
+3. [Проверка: команда, ожидаемый результат и что выяснить при расхождении.]
 
 ## Setup Required
-
-[Only if there are prerequisites the next agent needs:]
-- Environment variables: `API_KEY`, `DATABASE_URL`
-- Test accounts: test@example.com / password123
-- Required services: Redis must be running on :6379
+[Только необходимые переменные окружения, тестовые учётные записи и сервисы; без секретов.]
 
 ## Edge Cases & Error Handling
-
-[Document known edge cases and how they're handled - or should be:]
-- What happens if [X fails]? → [current behavior or "not handled yet"]
-- What if user does [Y]? → [expected behavior]
+[Особые случаи: что происходит и как поступить.]
 
 ## Warnings
-
-[Gotchas, things that look wrong but are intentional, or traps to avoid]
+[Блокеры, ограничения и намеренные особенности, которые легко принять за ошибку.]
 ```
 
-## Guidelines
+## Как сделать handoff пригодным для продолжения
 
-- **Failed approaches are mandatory** - if anything was tried and abandoned, document it
-- **Show code, don't describe** - include actual signatures, interfaces, response shapes
-- **Testing steps need expected outcomes** - "verify it works" is useless
-- Be brutally concise - every word should earn its place
-- Include error messages verbatim when relevant
-- Use file paths relative to repo root
-- If there's a blocker, say so prominently
-- Omit empty sections (except Failed Approaches - say "None" if truly nothing failed)
-
-Save to `HANDOFF.md` in the working directory. If `$ARGUMENTS` specifies a path, use that instead.
+- Покажи блокер в начале документа. Пиши кратко; пути указывай относительно корня репозитория.
+- Приводи нужную сигнатуру или структуру, а не фразу «разберись в API». Например, для хука `useAuth()` покажи тип возвращаемых `user`, `isLoading` и `error`; для `POST /api/resource` — поля запроса и ответа. Бери их из проекта, не заполняй примерами вместо фактов.
+- «Проверить авторизацию» — не инструкция. Укажи команду, ожидаемый ответ и дальнейшее действие. Например, если ожидается `200`, объясни, что проверить при `401`. Сообщения об ошибках передавай дословно, не раскрывая секретов.
+- По умолчанию сохрани результат в `HANDOFF.md` текущего проекта; другой путь используй, только если он явно передан в `$ARGUMENTS`.
