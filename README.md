@@ -262,6 +262,46 @@ Skills, привязанные к runtime (`canvas`, `sdk`, `create-hook`, `stat
 Паттерн **LLM-Wiki** (двухдеревная база знаний: ingest/query/lint поверх markdown вместо RAG) —
 первоисточник: gist Карпаты https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f
 
+### Оригиналы и командные адаптации
+
+Неизменённый внешний skill подключаем из одного источника на клиент: либо нативный
+плагин, либо выбранный skill из upstream, но не оба. В `plugins/*/skills` уже есть
+копии, в том числе адаптированные под командные правила. Они не обновляются вслед
+за upstream автоматически. Перед заменой сравни содержимое и ресурсы: например,
+у `handoff-resume` нужно сохранить правило одного локального `HANDOFF.md`.
+LLM-Wiki — ссылка на метод и правила работы, не устанавливаемый пакет.
+
+**Ponytail для Freehand, Codex и Claude Code (по желанию).** Оригинал —
+[DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail). AiSettings хранит
+ссылку на upstream и проверенный commit (submodule), а не копию prompt. В обычный экспорт
+Ponytail не входит. Чтобы подключить только один skill, из корня постоянного клона выполни:
+
+```bash
+git submodule update --init -- upstream/ponytail
+for skill_home in "${FREEHAND_HOME:-$HOME/.freehand}/skills" "$HOME/.agents/skills" "$HOME/.claude/skills"; do
+  mkdir -p "$skill_home"
+  if [ ! -e "$skill_home/ponytail" ] && [ ! -L "$skill_home/ponytail" ]; then
+    ln -s "$PWD/optional/ponytail" "$skill_home/ponytail"
+  fi
+done
+```
+
+Существующий skill не заменяется. Если полный плагин уже включён в Claude Code, выполни
+`claude plugin disable ponytail@ponytail --scope user`; в Codex выставь `enabled = false`
+в существующей секции `[plugins."ponytail@ponytail"]` в `~/.codex/config.toml`.
+В новой сессии используй `/ponytail` в Freehand или Claude Code, `$ponytail` в Codex.
+Адаптер читает оригинал локально: `disable-model-invocation: true` запрещает неявный вызов
+в Freehand и Claude Code, `agents/openai.yaml` задаёт `allow_implicit_invocation: false`
+для Codex. Остальные skills и hooks плагина не подключаются. Не перемещай клон, пока
+на него ссылаются клиенты.
+
+Dependabot настроен еженедельно предлагать обновление указателя submodule через PR.
+Сравни изменения в `skills/ponytail/SKILL.md` и `LICENSE` до слияния: коммит
+upstream может измениться, даже если сам skill не менялся. После получения обновлений
+AiSettings повтори `git submodule update --init -- upstream/ponytail`, чтобы локальный
+skill соответствовал проверенному коммиту. Эта проверка не отслеживает старые копии
+Matt Pocock или handoff в `plugins/`.
+
 ## Обновления
 
 - Обнови клон, создай новый каталог экспорта, повтори предпросмотр и `install --apply` с прежними

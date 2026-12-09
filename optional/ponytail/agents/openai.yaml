@@ -1,0 +1,5 @@
+interface:
+  display_name: "Ponytail"
+  short_description: "Choose the simplest complete implementation on request"
+policy:
+  allow_implicit_invocation: false

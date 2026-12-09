@@ -1,0 +1,1 @@
+../../upstream/ponytail/skills/ponytail/SKILL.md

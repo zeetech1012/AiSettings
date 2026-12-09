@@ -12,6 +12,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Check optional Ponytail skill source
+        run: test -s optional/ponytail/upstream.md
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
