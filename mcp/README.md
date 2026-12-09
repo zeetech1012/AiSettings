@@ -36,7 +36,7 @@
 
 `mcp.json` — общий исходник в формате `mcpServers` с явным `type: stdio|http`.
 Не копируй его без преобразования в другой клиент: поля HTTP и формат stdio различаются.
-Exporter `scripts/aisettings.py` создаёт нативные конфиги для Claude, Codex, agy, Qwen и
+Exporter `scripts/aisettings.py` создаёт нативные конфиги для Claude, Codex, Freehand, agy, Qwen и
 OpenCode. Пути, установка и ссылки на спецификации — в корневом `README.md`.
 
 По умолчанию экспортируется весь шаблон; `--servers context7 playwright` выбирает подмножество.

@@ -113,14 +113,14 @@ def render_mcp(flavor, servers):
                     server["environment"] = server.pop("env")
             else:
                 server["type"] = "remote"
-        else:
+        elif flavor != "freehand":  # Freehand uses the shared fields without a type tag.
             raise ValueError(f"Unknown MCP adapter: {flavor}")
         converted[name] = server
     if flavor == "codex":
         return toml_bytes({"mcp_servers": converted})
     if flavor == "opencode":
         return json_bytes({"$schema": "https://opencode.ai/config.json", "mcp": converted})
-    return json_bytes({"mcpServers": converted})
+    return json_bytes({"mcp_servers" if flavor == "freehand" else "mcpServers": converted})
 
 
 def render_bundle(client, servers):

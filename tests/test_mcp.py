@@ -16,7 +16,7 @@ class TestMcp:
     @pytest.mark.parametrize("client,root,url_key", [
         ("claude", "mcpServers", "url"), ("codex", "mcp_servers", "url"),
         ("qwen", "mcpServers", "httpUrl"), ("agy", "mcpServers", "serverUrl"),
-        ("opencode", "mcp", "url"),
+        ("opencode", "mcp", "url"), ("freehand", "mcp_servers", "url"),
     ])
     def test_transports(self, servers, client, root, url_key):
         with allure.step("Given: stdio arguments with spaces and HTTP headers with Unicode"):

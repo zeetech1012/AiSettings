@@ -17,6 +17,14 @@
     "mcp_format": "codex",
     "excluded_skills": ["git-guardrails-claude-code"]
   },
+  "freehand": {
+    "label": "Freehand",
+    "rules": ".freehand/AGENTS.md",
+    "skills": ".freehand/skills",
+    "mcp": ".freehand/config.json",
+    "mcp_format": "freehand",
+    "excluded_skills": ["git-guardrails-claude-code"]
+  },
   "agy": {
     "label": "Antigravity CLI (agy)",
     "rules": ".gemini/GEMINI.md",

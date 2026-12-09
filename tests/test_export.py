@@ -16,7 +16,7 @@ class TestExport:
     @allure.title("{client}: export the full baseline, compatible skills and portable paths")
     @allure.story("Client support")
     @pytest.mark.parametrize("client,count", [("claude", 182), ("codex", 181), ("agy", 180),
-                                             ("qwen", 181), ("opencode", 180)])
+                                             ("qwen", 181), ("opencode", 180), ("freehand", 181)])
     def test_client_bundles(self, servers, client, count):
         with allure.step("Given: the tracked baseline and source skill catalog"):
             baseline = (ROOT / "AGENTS.md").read_text()
@@ -53,7 +53,7 @@ class TestExport:
             assert "jira" in report["conflicts"][0]["reason"]
             assert not (tmp_path / "home").exists()
 
-    @allure.title("CLI exports all five clients; reusing a nonempty output fails safely")
+    @allure.title("CLI exports all supported clients; reusing a nonempty output fails safely")
     @allure.story("Command line workflow")
     def test_cli(self, tmp_path):
         with allure.step("Given: a fresh output directory and an explicit public MCP selection"):
@@ -63,8 +63,8 @@ class TestExport:
         with allure.step("When: export and then attempt to reuse that directory"):
             first = subprocess.run(command, capture_output=True, text=True, timeout=30)
             repeated = subprocess.run(command, capture_output=True, text=True, timeout=30)
-        with allure.step("Then: all five bundles are present and the second export is refused"):
+        with allure.step("Then: all supported bundles are present and the second export is refused"):
             assert first.returncode == 0, first.stderr
-            assert set(json.loads(first.stdout)) == {"claude", "codex", "agy", "qwen", "opencode"}
+            assert set(json.loads(first.stdout)) == {"claude", "codex", "agy", "qwen", "opencode", "freehand"}
             assert repeated.returncode == 2
             assert "absent or empty" in repeated.stderr

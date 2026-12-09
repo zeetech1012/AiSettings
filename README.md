@@ -1,6 +1,6 @@
 # AiSettings — общие настройки AI-клиентов
 
-Общие правила, skills (QA, PM, разработка, аналитика, медиа) и состав MCP для **Claude Code, Codex,
+Общие правила, skills (QA, PM, разработка, аналитика, медиа) и состав MCP для **Claude Code, Codex, Freehand,
 Antigravity CLI (`agy`), Qwen Code и OpenCode**. Правила лежат одним файлом, `AGENTS.md`.
 Exporter собирает из общих исходников нативные конфиги клиентов, установщик показывает изменения
 и не перезаписывает личные файлы. Claude marketplace доставляет те же skills и sub-agents отдельно.
@@ -20,7 +20,7 @@ aisettings_out="$(mktemp -d)"
   --output "$aisettings_out" --servers context7 playwright
 ```
 
-Exporter создаёт каталоги `claude/`, `codex/`, `agy/`, `qwen/`, `opencode/`: в каждом `home/`
+Exporter создаёт каталоги `claude/`, `codex/`, `freehand/`, `agy/`, `qwen/`, `opencode/`: в каждом `home/`
 с файлами относительно домашнего каталога и `manifest.json` с контрольными суммами,
 составом и ограничениями. Повторный экспорт даёт тот же результат и не затирает непустой каталог.
 Пакеты создаются вне репозитория. Для одного клиента укажи, например, `--client qwen`.
@@ -34,7 +34,7 @@ Exporter создаёт каталоги `claude/`, `codex/`, `agy/`, `qwen/`, `
 
 `install` без `--apply` ничего не записывает. Для другого клиента замени имя каталога.
 Флаг `--home /tmp/aisettings-test-home` ставит пакет в отдельный каталог для проверки.
-Используются стандартные пользовательские пути; нестандартные `CODEX_HOME` и
+Используются стандартные пользовательские пути; нестандартные `CODEX_HOME`, `FREEHAND_HOME` и
 `XDG_CONFIG_HOME` требуют ручной адаптации расположения файлов.
 
 MCP ставится отдельным компонентом, после проверки состава:
@@ -61,12 +61,13 @@ MCP ставится отдельным компонентом, после пр�
 
 ## Поддержка клиентов
 
-Пути и форматы сверены 2026-09-07. Машинный перечень: `python3 scripts/aisettings.py clients`.
+Пути и форматы сверены 2026-09-07; Freehand — на CLI 0.1.4. Машинный перечень: `python3 scripts/aisettings.py clients`.
 
 | Клиент | Глобальные rules | Каталог skills | MCP |
 |---|---|---|---|
 | Claude Code | `~/.claude/CLAUDE.md` | `~/.claude/skills` | `~/.claude.json`: `mcpServers`, `type` |
 | Codex | `~/.codex/AGENTS.md` | `~/.agents/skills` | `~/.codex/config.toml`: `mcp_servers` |
+| Freehand | `~/.freehand/AGENTS.md` | `~/.freehand/skills` | `~/.freehand/config.json`: `mcp_servers` (JSON), `command` или `url` |
 | agy | `~/.gemini/GEMINI.md` | `~/.gemini/antigravity-cli/skills` | `~/.gemini/config/mcp_config.json`: `serverUrl` |
 | Qwen Code | `~/.qwen/QWEN.md` | `~/.qwen/skills` | `~/.qwen/settings.json`: `httpUrl` |
 | OpenCode | `~/.config/opencode/AGENTS.md` | `~/.config/opencode/skills` | `~/.config/opencode/opencode.json`: `mcp`, `local`/`remote` |
@@ -83,10 +84,10 @@ MCP ставится отдельным компонентом, после пр�
 
 Пределы поддержки:
 
-- Claude получает 182 skills, Codex/Qwen — 181, agy/OpenCode — 180. Состав пересчитывается при
+- Claude получает 182 skills, Codex/Qwen/Freehand — 181, agy/OpenCode — 180. Состав пересчитывается при
   экспорте и записывается в manifest. `git-guardrails-claude-code` исключён вне Claude;
   `writing-great-skills` исключён для agy/OpenCode, поскольку там не подтверждено соблюдение
-  его запрета на неявный вызов. В Codex этот запрет задан `agents/openai.yaml`.
+  его запрета на неявный вызов. В Codex этот запрет задан `agents/openai.yaml`, Freehand читает `disable-model-invocation` из `SKILL.md`.
 - У [Antigravity rules](https://antigravity.google/docs/rules-workflows) лимит 12 000 символов.
   Если baseline длиннее, `GEMINI.md` содержит инструкцию прочитать полный файл
   `~/.gemini/antigravity-cli/aisettings/AGENTS.md`. Текст не обрезается, но его загрузка
@@ -100,6 +101,12 @@ MCP ставится отдельным компонентом, после пр�
 - Некоторые клиенты дополнительно читают skills из `.claude` и `.agents`. Не устанавливай
   одинаковый каталог несколько раз; при уже доступных skills можно выбрать только `rules mcp`.
   Исключение skill из экспорта не запрещает клиенту обнаружить другую установленную копию.
+
+Для Freehand используй `export --client freehand`. Если `~/.freehand/AGENTS.md` уже ссылается
+на личный профиль, не заменяй ссылку. Если `config.json` уже есть, перенеси в его
+`mcp_servers` только нужные записи из пакета, сохранив модель и остальные настройки.
+Проверь обнаружение через `freehand skills` и `freehand mcp list`, а ответ конкретного сервера —
+через `freehand mcp tools <имя>`. Новая сессия получит обновлённый каталог.
 
 Новый клиент добавляется записью в `config/clients.json`; новый MCP-формат — отдельной
 веткой адаптера в `scripts/settings_bundle.py` и проверкой транспорта в `tests/test_mcp.py`.
