@@ -1,0 +1,19 @@
+{
+  "schema": "agent-harness/plan.v1",
+  "goal": "Сохранить результат первой задачи и проверить его отдельной командой",
+  "domain": "onboarding",
+  "loop": {"max_loop_iterations": 6},
+  "tasks": [
+    {
+      "id": "T1",
+      "objective": "Создать в учебном каталоге result.txt с единственной строкой ready",
+      "max_attempts": 2,
+      "verification": [
+        {
+          "cmd": "python3 -c \"from pathlib import Path; import sys; sys.exit(Path('result.txt').read_text().splitlines() != ['ready'])\"",
+          "expect_exit": 0
+        }
+      ]
+    }
+  ]
+}

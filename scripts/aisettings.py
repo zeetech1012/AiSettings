@@ -43,13 +43,13 @@ def write_atomic(path, content, mode=0o600):
             temporary.unlink(missing_ok=True)
 
 
-def export(output, clients, servers):
+def export(output, clients, servers, *, skills=(), full=False):
     output = output.expanduser().resolve()
     if output == ROOT or ROOT in output.parents:
         raise ValueError("Export outside the repository, for example to a fresh /tmp directory")
     if output.exists() and (not output.is_dir() or any(output.iterdir())):
         raise ValueError("Export destination must be absent or empty; use a fresh directory")
-    bundles = {client: render_bundle(client, servers) for client in clients}
+    bundles = {client: render_bundle(client, servers, skills=skills, full=full) for client in clients}
     for client, (files, manifest) in bundles.items():
         bundle = output / client
         for relative, (content, info) in files.items():
@@ -69,7 +69,7 @@ def install(bundle, target_home, components, apply=False):
         raise ValueError("The installation target must be a user home outside this repository")
     manifest = json.loads((bundle / "manifest.json").read_text())
     client = manifest["client"]
-    if manifest["version"] != 1 or client not in CLIENTS:
+    if manifest["version"] not in (1, 2) or client not in CLIENTS:
         raise ValueError("Unsupported bundle manifest")
     state_relative = f".local/share/aisettings/{client}.json"
     state_path = safe_path(target_home, state_relative)
@@ -82,9 +82,11 @@ def install(bundle, target_home, components, apply=False):
         conflicts.append({"path": CLIENTS[client]["mcp"],
                           "reason": "Configure MCP servers or export with --servers: " +
                                     ", ".join(manifest["unconfigured_mcp"])})
-    for relative in sorted(desired.keys() | {
-        path for path, info in previous.items() if info["component"] in components
-    }):
+    # An omitted skill in a selective bundle is not a request to uninstall it.
+    paths = set(desired)
+    if manifest["version"] == 2 and manifest.get("full") is True:
+        paths.update(path for path, info in previous.items() if info["component"] in components)
+    for relative in sorted(paths):
         if relative == state_relative:
             raise ValueError("Bundle cannot overwrite its installation state")
         try:
@@ -143,7 +145,10 @@ def main():
     render = commands.add_parser("export", help="Build native files in a fresh staging directory")
     render.add_argument("--client", choices=[*CLIENTS, "all"], default="all")
     render.add_argument("--output", required=True, type=Path)
-    render.add_argument("--mcp-source", type=Path, default=ROOT / "mcp/mcp.json")
+    selection = render.add_mutually_exclusive_group()
+    selection.add_argument("--skills", nargs="+", default=(), help="Add named optional skills to onboarding")
+    selection.add_argument("--full", action="store_true", help="Include the full library, MCP and native agents/commands")
+    render.add_argument("--mcp-source", type=Path, help="Use a custom MCP template")
     render.add_argument("--servers", nargs="+", help="Export only these MCP servers")
     deploy = commands.add_parser("install", help="Preview by default; --apply writes managed files")
     deploy.add_argument("--bundle", type=Path, required=True)
@@ -156,7 +161,10 @@ def main():
             result = CLIENTS
         elif args.command == "export":
             clients = list(CLIENTS) if args.client == "all" else [args.client]
-            result = export(args.output, clients, read_servers(args.mcp_source, args.servers))
+            servers = {}
+            if args.servers or args.mcp_source or args.full:
+                servers = read_servers(args.mcp_source or ROOT / "mcp/mcp.json", args.servers)
+            result = export(args.output, clients, servers, skills=args.skills, full=args.full)
         else:
             result = install(args.bundle, args.home, args.components, args.apply)
         print(json.dumps(result, ensure_ascii=False, indent=2))

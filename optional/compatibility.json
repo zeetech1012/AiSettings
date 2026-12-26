@@ -1,0 +1,30 @@
+[
+  {
+    "skills": ["design-an-interface", "qa", "request-refactor-plan", "ubiquitous-language"],
+    "note": "Автор пометил процедуру устаревшей. Для словаря предметной области используйте domain-modeling."
+  },
+  {
+    "skills": ["canvas", "create-hook", "create-rule", "create-skill", "create-subagent", "migrate-to-skills", "sdk", "statusline", "update-cli-config", "update-cursor-settings"],
+    "note": "Используются пути .cursor или пакет @cursor/sdk. Сначала проверьте поддержку в своём клиенте."
+  },
+  {
+    "skills": ["ask-matt", "review", "setup-matt-pocock-skills", "to-tickets", "wayfinder"],
+    "note": "Согласуйте хранилище планов, настройки трекера и допустимые записи в проекте."
+  },
+  {
+    "skills": ["allure-publish", "code-to-wiki-docs", "compose-testtag-injector", "jira-vault-sync", "kaspresso-single-test-diagnostician", "kmp-fake-koin-module", "kmp-unit-coverage", "triage"],
+    "note": "Примеры привязаны к конкретным проектам. Замените пути, команды и параметры на свои."
+  },
+  {
+    "skills": ["grill-me"],
+    "note": "Это псевдоним. Для интервью выберите grilling."
+  },
+  {
+    "skills": ["handoff-plugin"],
+    "note": "Для создания и продолжения нужны handoff-create и handoff-resume. Не дублируйте нативный плагин."
+  },
+  {
+    "skills": ["agent-harness", "cs-harness", "cs-pm-loop"],
+    "note": "Доменные манифесты ссылаются на внешние навыки. Проверьте пути и команды. Для первого запуска достаточно примера из ядра."
+  }
+]

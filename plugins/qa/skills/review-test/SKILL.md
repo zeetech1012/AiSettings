@@ -31,12 +31,12 @@ provide the fix inline. Do not summarize at the end — fix as you go.
 ## Check 3 — Allure Annotations (REQUIRED)
 
 - [ ] Missing `@allure.title(...)` → add descriptive title: "Action Entity — expected result"
-- [ ] Missing `@allure.severity(...)` → add: BLOCKER / CRITICAL / NORMAL / MINOR
+- [ ] Check severity, epic, feature and story only when required by the project report or importer.
 - [ ] No `allure.step()` inside test body → wrap Arrange / Act / Assert blocks
 - [ ] No `allure.attach()` for API response or screenshot → add after Act step
 
-**If any Allure violation is found:** load the `allure-annotate` skill for correct
-patterns, severity selection guide, and full annotated examples before applying fixes.
+**If any Allure violation is found:** check project instructions first. For Kotlin or Go,
+use `allure-annotate` if installed. Do not infer Python requirements from another stack.
 
 ## Check 4 — Pytest Markers (REQUIRED)
 

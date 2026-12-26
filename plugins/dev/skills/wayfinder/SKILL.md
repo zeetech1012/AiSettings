@@ -1,6 +1,6 @@
 ---
 name: wayfinder
-description: Планирует огромный кусок работы — больше, чем удержит одна сессия агента — как общую карту decision-тикетов в issue tracker, и разрешает их по одному, пока путь до цели не станет ясен.
+description: Помогает спланировать работу длиннее одной сессии. Ведёт карту решений в рабочей вики, разбирает открытые вопросы по одному.
 disable-model-invocation: true
 ---
 
@@ -9,6 +9,16 @@ disable-model-invocation: true
 > in the configured knowledge base; do not create repository notes. Handoff uses one local
 > gitignored HANDOFF.md. Discover actual tool schemas and runtime support before execution.
 
+
+## Адаптация AiSettings: где хранить карту
+
+По умолчанию используй рабочую LLM Wiki. Согласуй каталог с владельцем. Ниже `tracker`
+означает хранилище планирования, `map issue` соответствует `wayfinder/<effort>/map.md`,
+а `child issue` — заметке `issues/NN-<slug>.md` рядом с картой. Тип и зависимости укажи
+в заметке, закрывай вопрос статусом `resolved` или `out-of-scope`. Обнови индекс и журнал.
+Не создавай файлы планирования в репозитории кода. Не открывай задачи в реальном трекере
+для вопросов и решений. Перенос согласованной работы в трекер требует отдельной просьбы.
+Эта адаптация важнее примеров работы с трекером и предложений запустить setup ниже.
 
 A loose idea has arrived — too big for one agent session, and wrapped in fog: the way from here to the **destination** isn't visible yet. Wayfinding is about finding that way, not charging at the destination. This skill charts the way as a **shared map** on the repo's issue tracker, then works its **decision tickets** — questions whose resolution is a decision, not slices of a build to execute — one at a time until the route is clear.
 

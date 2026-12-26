@@ -9,7 +9,8 @@ description: >
 
 # How to Write Automated Tests (Go & Kotlin/Kaspresso)
 
-Before writing any code, check the project type to choose either Go or Kotlin. Python/Pytest is deprecated and NOT used.
+Use these examples only for Go or Kotlin/Kaspresso projects. Follow the project instructions
+for other stacks, including Python/pytest. Do not change stacks to fit these examples.
 
 ---
 

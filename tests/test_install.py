@@ -3,7 +3,7 @@ import json
 import allure
 import pytest
 
-from aisettings import install
+from aisettings import export, install
 from settings_bundle import digest, json_bytes
 
 
@@ -113,9 +113,11 @@ class TestInstall:
 
     @allure.title("Remove obsolete managed files while retaining unselected components")
     @allure.story("Installation lifecycle")
-    def test_prune_selected_components(self, bundle, tmp_path):
+    def test_prune_selected_components(self, tmp_path, servers):
         with allure.step("Given: rules and skills installed from a previous bundle"):
             target = tmp_path / "home"
+            export(tmp_path / "stage", ["codex"], servers, full=True)
+            bundle = tmp_path / "stage/codex"
             assert install(bundle, target, ["rules", "skills"], True)["applied"]
             manifest_path = bundle / "manifest.json"
             manifest = json.loads(manifest_path.read_text())

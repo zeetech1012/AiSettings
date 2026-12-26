@@ -1,67 +1,184 @@
-# AiSettings — общие настройки AI-клиентов
+# AiSettings: как работать с AI от первой задачи до следующей сессии
 
-Общие правила, skills (QA, PM, разработка, аналитика, медиа) и состав MCP для **Claude Code, Codex, Freehand,
-Antigravity CLI (`agy`), Qwen Code и OpenCode**. Правила лежат одним файлом, `AGENTS.md`.
-Exporter собирает из общих исходников нативные конфиги клиентов, установщик показывает изменения
-и не перезаписывает личные файлы. Claude marketplace доставляет те же skills и sub-agents отдельно.
+Открой этот репозиторий в своём AI-клиенте и напиши:
 
-> Личный проект автора. Внутренние адреса заменены плейсхолдерами (`example.com`):
-> Git-хостинг, Jira DC и Confluence DC каждый подставляет у себя.
+> Прочитай README.md и AGENTS.md. Помоги мне настроить работу с AI на одной моей задаче.
+> Задавай по одному вопросу. До моего подтверждения ничего не меняй.
+
+Для начала достаточно чата с доступом к этим двум файлам. Устанавливать плагины, подключать
+трекер или переносить заметки в другой редактор не нужно. Если агент не видит репозиторий,
+передай ему [общие правила](AGENTS.md) и раздел «Первая задача» ниже.
+
+**Результат:** в новой сессии ты можешь продолжить работу, не пересказывая предыдущий разговор.
+В LLM Wiki останется решение с источником, в `HANDOFF.md` следующий шаг, а в результате
+проверки будет видно, что на самом деле получилось.
+
+[Первая задача](#первая-задача) · [Что подключить](#что-подключить) · [Установка](#экспорт-и-установка) · [Библиотека](#библиотека-по-выбору)
+
+<!-- onboarding:start -->
+## Первая задача
+
+Инструкция для агента. Веди пользователя по одной реальной задаче. Не выдавай всю анкету
+сразу. Чтение и предложения не требуют изменения настроек. До записи покажи пути, изменения
+и способ проверки, дождись согласия. Не ставь сторонние инструменты автоматически.
+
+1. **Осмотр.** Определи клиент и доступные инструкции. Проверь, нет ли уже правил, базы знаний
+   и навыков с тем же назначением. Не читай секреты. Если видишь только чат, работай с тем,
+   что предоставил пользователь. Не сообщай об установке, которую не выполнял.
+2. **Короткое интервью.** Начни с «Какую задачу ты регулярно объясняешь AI заново?».
+   По одному уточни желаемый результат, границы доступа и место для долговременных знаний.
+   Пропускай известное. Предлагай ответ на каждый вопрос и жди решения пользователя.
+3. **Персональные правила.** Покажи короткий проект инструкции: роль, язык, допустимые действия,
+   обязательная проверка. Например: «Помоги редактору проверять факты. Отвечай по-русски.
+   Для каждой цифры приводи источник. Не публикуй без моего подтверждения». Общее оставь в
+   личных правилах, команды и ограничения конкретной работы в проектных. Не заменяй имеющийся файл.
+4. **LLM Wiki.** Согласуй отдельную папку знаний. Начни с одной записи по реальному источнику.
+   Пример: в рабочем разделе `release-check` сохрани решение «Срок считаем по рабочим дням»,
+   основание, дату, ссылку и отметку о проверке. Добавь ссылку в `index.md` и одну датированную
+   строку в `log.md` (ingest). По вопросу «Почему срок такой?» найди ответ от индекса и покажи
+   источник (query). Проверь ссылку и нет ли другой формулы для этого же срока (lint).
+   Если запись не разрешена, покажи черновик в чате. Личные заметки не публикуй.
+5. **Grilling.** Выясни самое дорогое допущение до начала работы. Например, для расчёта срока:
+   «Учитываем праздники по календарю заказчика? Предлагаю да, это его срок приёмки».
+   Не выдумывай календарь. Согласуй, чем проверим результат и что оставим без изменений.
+6. **Harness.** Назови результат, независимую проверку и предел попыток. Для примера со сроком
+   пересчитай известный интервал по согласованному календарю. Сравни с эталоном пользователя.
+   Не подменяй проверку сообщением агента «готово». При расхождении проверь причину, измени
+   подход. После двух неудач покажи расхождение человеку. Не ослабляй критерий.
+7. **Передача.** Предложи сохранить один локальный `HANDOFF.md` в корне рабочего проекта вне Git.
+   Укажи цель, ветку и HEAD при наличии Git, принятые решения, путь к результату, что проверено,
+   что не сработало и первый следующий шаг. Не копируй в него вики или переписку.
+8. **Новая сессия.** Дай пользователю фразу: «Прочитай HANDOFF.md, сверь текущее состояние,
+   найди основание решения в вики и назови следующий шаг». В новой сессии проверь, удалось
+   ли продолжить без пересказа. Если проверки ещё не было, так и скажи.
+
+### Пример harness без внешних сервисов
+
+Для тренировки есть план с одной задачей: записать в `result.txt` одну строку `ready`.
+Контроллер сам проверит файл. Сначала покажи пользователю команду из `plan.json`: контроллер
+выполняет её в shell. Используй только проверенный план и собственный файл состояния.
+Запускай после согласования из корня клона AiSettings либо из каталога установленного
+`aisettings-onboarding`. Нужны Python 3 и bash или zsh.
+
+```bash
+(
+  set -eu
+  controller="$PWD/scripts/loop_controller.py"
+  plan="$PWD/plan.json"
+  if [ -f "$PWD/config/onboarding-plan.json" ]; then
+    controller="$PWD/plugins/pm/skills/agent-harness/scripts/loop_controller.py"
+    plan="$PWD/config/onboarding-plan.json"
+  fi
+  work=$(mktemp -d)
+  cd "$work"
+  echo "Учебные файлы: $work"
+  run() { python3 "$controller" "$1" --state state.json "${@:2}"; }
+  run init --plan "$plan"
+  run next
+  printf 'ready\n' > result.txt
+  run record --task T1 --phase execute --exit-code 0
+  run verify --task T1
+  run close
+)
+```
+
+Проверь поля JSON: `"status": "verified"` и `"verdict": "CLOSED"`. Для отрицательной проверки повтори весь
+пример с `draft` вместо `ready`. Ожидается `CLOSE-REFUSED` и код 4 на шаге `close`.
+Сам по себе код 0 от `record` или `verify` ещё не означает, что задача выполнена.
+Учебный пример не подтверждает результат реальной работы.
+
+## Что подключить
+
+Предлагай только то, что решает задачу пользователя. Сначала объясни пользу, затем покажи
+источник, как подключить и как проверить. Если уже есть подходящая версия, не ставь вторую.
+
+Статусы относятся к практике автора или указанной адаптации, а не ко всем возможностям проекта:
+**✅ Использую** в работе · **🟡 Изучаю** экспериментально · **📚 Рекомендую изучить** без заявления о личном опыте.
+
+| Когда пригодится | Что выбрать и как проверить |
+|---|---|
+| ✅ Использую: не объяснять решения заново | [LLM Wiki Карпаты](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) описывает метод. Установка не нужна. 📚 [Практическое руководство на Habr](https://habr.com/ru/articles/1031970/). Проверь, что ответ из вики содержит ссылку на источник. |
+| ✅ Использую: передать задачу другой сессии | Для Claude Code см. [Claude Handoff](https://github.com/willseltzer/claude-handoff#install), команды `/handoff:create` и `/handoff:resume`. Альтернатива в AiSettings: `--skills handoff-create handoff-resume`. Адаптация сверяет ветку и хранит один `HANDOFF.md` вне истории Git. Попроси другую сессию назвать следующий шаг. |
+| ✅ Использую: уточнить задачу до реализации | [Matt Pocock Skills](https://github.com/mattpocock/skills) предлагает `grilling`, `tdd`, `prototype` и другие процедуры. Выбери нужные по инструкции автора или `--skills grilling` в AiSettings. Наша версия задаёт один вопрос и ждёт; оригинал может объединять вопросы. Попробуй на неоднозначном требовании. |
+| ✅ Использую: редактировать текст | [Stop Slop](https://github.com/hardikpandya/stop-slop) или `--skills stop-slop` с русскими правилами. Дай черновик и сравни факты, цифры и тон до и после правки. |
+| ✅ Использую: не читать весь проект | [Codegraph](https://github.com/colbymchenry/codegraph): установи по инструкции автора, проиндексируй проект через `codegraph init`. Попроси найти вызовы функции и сверь один из них с исходником. |
+| 🟡 Изучаю: сжать длинный контекст | [pxpipe](https://github.com/teamchong/pxpipe) передаёт текст в виде изображений. Начни с **Offline export** на искусственных данных. Сравни расход токенов и точность чисел, путей и JSON. Если нужна посимвольная точность, оставь исходный текст. |
+| 📚 Рекомендую изучить: улучшить интерфейс | [Emil Kowalski Skills](https://github.com/emilkowalski/skills) для разбора UI: начни с `ask-emil`. [Astryx](https://github.com/meta/astryx) для компонентов: собери одну форму по Getting Started. [Awesome Design MD](https://github.com/VoltAgent/awesome-design-md) для примеров правил оформления: опиши свои отступы и типографику и проверь на двух экранах. |
+| 📚 Рекомендую изучить: защитить код и секреты | [Gitleaks](https://github.com/gitleaks/gitleaks) для поиска секретов до публикации. [Semgrep](https://github.com/semgrep/semgrep) для статических проверок кода. Установи нужный CLI по инструкции автора, проверь версию и локальную проверку на учебном примере. Не передавай секреты в чат. |
+
+<!-- onboarding:end -->
 
 ## Экспорт и установка
 
-Нужны Python 3.11+ и macOS/Linux. Команды выполняются из клона репозитория:
+Чтобы повторять сценарий в других проектах, установи ядро: общие правила и один skill
+`aisettings-onboarding` с учебным планом и контроллером. По умолчанию нет серверов MCP,
+дополнительных skills, команд или sub-agents. Установщик не запускает клиент и не скачивает плагины.
+
+Пример для Codex из корня клона. Нужны macOS/Linux и Python 3.11+. Для другого клиента замени
+`codex` на `claude`, `freehand`, `agy`, `qwen` или `opencode`.
 
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
-aisettings_out="$(mktemp -d)"
-.venv/bin/python scripts/aisettings.py export --client all \
-  --output "$aisettings_out" --servers context7 playwright
+client=codex
+out=$(mktemp -d)
+.venv/bin/python scripts/aisettings.py export --client "$client" --output "$out"
+.venv/bin/python scripts/aisettings.py install --bundle "$out/$client"
 ```
 
-Exporter создаёт каталоги `claude/`, `codex/`, `freehand/`, `agy/`, `qwen/`, `opencode/`: в каждом `home/`
-с файлами относительно домашнего каталога и `manifest.json` с контрольными суммами,
-составом и ограничениями. Повторный экспорт даёт тот же результат и не затирает непустой каталог.
-Пакеты создаются вне репозитория. Для одного клиента укажи, например, `--client qwen`.
-
-Предпросмотр и установка правил и skills для Codex:
+Последняя команда показывает план без записи. Сверь пути и `conflicts`. Если изменения подходят:
 
 ```bash
-.venv/bin/python scripts/aisettings.py install --bundle "$aisettings_out/codex"
-.venv/bin/python scripts/aisettings.py install --bundle "$aisettings_out/codex" --apply
+.venv/bin/python scripts/aisettings.py install --bundle "$out/$client" --apply
 ```
 
-`install` без `--apply` ничего не записывает. Для другого клиента замени имя каталога.
-Флаг `--home /tmp/aisettings-test-home` ставит пакет в отдельный каталог для проверки.
-Используются стандартные пользовательские пути; нестандартные `CODEX_HOME`, `FREEHAND_HOME` и
-`XDG_CONFIG_HOME` требуют ручной адаптации расположения файлов.
+Для проверки в отдельном каталоге добавь `--home "$(mktemp -d)"` к `install --apply`.
+В новой сессии попроси: «Пройди со мной aisettings-onboarding». Если клиент не распознаёт
+имя, укажи `aisettings-onboarding/SKILL.md` в его каталоге skills из таблицы ниже.
 
-MCP ставится отдельным компонентом, после проверки состава:
+### Добавить только выбранные навыки
+
+Например, для интервью и передачи контекста без замены личных правил:
 
 ```bash
-.venv/bin/python scripts/aisettings.py install --bundle "$aisettings_out/codex" --components mcp
-.venv/bin/python scripts/aisettings.py install --bundle "$aisettings_out/codex" --components mcp --apply
+extra=$(mktemp -d)
+.venv/bin/python scripts/aisettings.py export --client "$client" --output "$extra" \
+  --skills grilling handoff-create handoff-resume
+.venv/bin/python scripts/aisettings.py install --bundle "$extra/$client" --components skills
 ```
 
-Для Claude доступны также `--components agents commands`. По умолчанию они не устанавливаются.
-Установщик не запускает клиенты или MCP-серверы и не устанавливает их зависимости.
+После проверки повтори последнюю команду с `--apply`. Нужен свежий каталог вне репозитория
+для каждого экспорта. `--skills` добавляет к onboarding только перечисленные процедуры с их ресурсами.
+Имена смотри в [каталоге](config/skill-catalog.json). При неизвестном или несовместимом имени
+экспорт остановится до записи. Зависимости от других процедур проверяй по описанию и `limitations`.
 
-При конфликте **весь выбранный набор остаётся без изменений**, exit code — `2`.
-Существующий личный `config.toml`, `settings.json` или файл правил нужно объединить
-с экспортом вручную; автоматического merge произвольных конфигов здесь нет. Чтобы поставить
-только skills, используй `--components skills`. Файлы с локальными изменениями защищены
-и при обновлении. Файл, который совпал с пакетом, но поставлен не установщиком, управляемым не становится.
+- `--client all` собирает отдельный пакет для каждого клиента. Состав и контрольные суммы
+  находятся в `manifest.json`, файлы в `home/` относительно пользовательского каталога.
+- `export --servers context7 playwright` добавляет выбранные серверы. `--mcp-source` задаёт
+  свой JSON. MCP ставится только через `install --components mcp` после проверки параметров.
+  [Описание серверов и форматов](mcp/README.md).
+- `export --full` вместо `--skills` добавляет всю совместимую библиотеку, шаблон MCP и для
+  Claude нативные команды и агентов. Для последних нужны `--components agents commands`.
+  Это режим совместимости, не рекомендация устанавливать всё.
+- При конфликте выбранный набор не меняется, код возврата 2. Установщик не заменяет личные
+  файлы, локальные изменения или symlink. При совпадении личного файла с пакетом он не берёт
+  его под управление. При нестандартных `CODEX_HOME`, `FREEHAND_HOME` или `XDG_CONFIG_HOME`
+  перед применением проверь пути вручную.
 
-Состояние установки хранится в `~/.local/share/aisettings/<client>.json` и содержит
-пути, компоненты и хеши, без содержимого файлов. Повторная установка того же пакета ничего не меняет.
-Новая версия обновляет неизменённые управляемые файлы и удаляет только устаревшие файлы
-выбранных компонентов, если они не редактировались локально. Не удаляй файл состояния
-между обновлениями. Запись атомарна для отдельного файла; общей транзакции на случай сбоя диска нет.
+### Уже установлена полная версия
+
+Обнови сначала сам установщик. Новые пакеты используют `manifest` версии 2: старый установщик
+их отклонит. Новый читает и версию 1. Ядро и выборочные обновления сохраняют файлы вне выбора,
+включая установленные ранее навыки и их записи в `~/.local/share/aisettings/<client>.json`.
+Не удаляй этот файл состояния: в нём пути, компоненты и хеши, без содержимого файлов.
+
+**Только для полного пакета** установщик может предложить `delete` для устаревших управляемых
+файлов выбранных компонентов. Проверь список до `--apply`. Изменённые локально файлы защищены.
+Запись атомарна для каждого файла, общей транзакции при сбое диска нет.
 
 ## Поддержка клиентов
 
-Пути и форматы сверены 2026-09-07; Freehand — на CLI 0.1.4. Машинный перечень: `python3 scripts/aisettings.py clients`.
+Пути для каждого клиента: `.venv/bin/python scripts/aisettings.py clients`. Поддержка Freehand проверялась на CLI 0.1.4.
 
 | Клиент | Глобальные rules | Каталог skills | MCP |
 |---|---|---|---|
@@ -84,15 +201,15 @@ MCP ставится отдельным компонентом, после пр�
 
 Пределы поддержки:
 
-- Claude получает 182 skills, Codex/Qwen/Freehand — 181, agy/OpenCode — 180. Состав пересчитывается при
-  экспорте и записывается в manifest. `git-guardrails-claude-code` исключён вне Claude;
+- По умолчанию каждый клиент получает один onboarding. При `--full` к нему добавляются
+  182 навыка для Claude, 181 для Codex/Qwen/Freehand или 180 для agy/OpenCode. `git-guardrails-claude-code` исключён вне Claude;
   `writing-great-skills` исключён для agy/OpenCode, поскольку там не подтверждено соблюдение
   его запрета на неявный вызов. В Codex этот запрет задан `agents/openai.yaml`, Freehand читает `disable-model-invocation` из `SKILL.md`.
 - У [Antigravity rules](https://antigravity.google/docs/rules-workflows) лимит 12 000 символов.
   Если baseline длиннее, `GEMINI.md` содержит инструкцию прочитать полный файл
   `~/.gemini/antigravity-cli/aisettings/AGENTS.md`. Текст не обрезается, но его загрузка
   требует чтения файла агентом; это отмечено как `bootstrap` в manifest.
-- Native sub-agents и команды экспортируются только для Claude. Hooks, runtime settings,
+- Нативные агенты и команды доступны только для Claude при `--full`. Hooks, runtime settings,
   permissions и сторонние plugins на другие клиенты не переводятся. `claude/settings.json`
   остаётся отдельным шаблоном, exporter его не устанавливает.
 - Подтверждены структура пакетов и преобразование MCP. Выполнение всех workflows на каждом
@@ -113,10 +230,15 @@ MCP ставится отдельным компонентом, после пр�
 
 ## Claude marketplace
 
-В Claude Code:
+Для Claude Code есть другой способ получить дополнительные навыки. Добавь marketplace:
 
 ```
 /plugin marketplace add zeetech1012/AiSettings
+```
+
+Затем выполни только команду для нужного плагина:
+
+```
 /plugin install qa@ai-settings
 /plugin install pm@ai-settings
 /plugin install dev@ai-settings
@@ -134,64 +256,41 @@ MCP ставится отдельным компонентом, после пр�
 | Что | Источник | Адаптация |
 |---|---|---|
 | Командные правила | `AGENTS.md` | Нативный файл инструкций клиента |
-| Skills и ресурсы | `plugins/*/skills` | Поддерживаемое подмножество и нативные пути |
+| Первый запуск | Раздел «Первая задача» с рекомендациями, `config/onboarding-plan.json` и `loop_controller.py` | `aisettings-onboarding` |
+| Дополнительные skills | `plugins/*/skills` | `--skills` или `--full` и нативные пути |
 | Состав MCP | `mcp/mcp.json` | JSON/TOML и поля транспорта клиента |
 | Сведения о клиенте | `config/clients.json` | Пути, формат, исключения |
 
 Личная роль, секреты и настройки конкретного инстанса остаются на рабочей станции.
 
-## Что внутри
+## Библиотека по выбору
 
-```
-AGENTS.md                        ← единственный файл правил; роль каждый добавляет у себя
-config/clients.json              ← нативные пути и ограничения клиентов
-scripts/aisettings.py            ← export / install / clients
-scripts/settings_bundle.py       ← преобразование rules, skills и MCP
-tests/                          ← проверки переносимости и сохранности личных файлов
-claude/settings.json             ← шаблон: effortLevel, allowlist, hooks-гардрейлы, marketplaces, плагины
-.claude-plugin/marketplace.json  ← этот репозиторий = Claude-marketplace `ai-settings`
-plugins/qa/                      ← плагин: skills + sub-agents
-  skills/    Процедуры с состоянием: doc-sync (confluence, реестр страниц)
-             service-issue (jira · xray, модель типов и ловушки инстанса)
-             Контекст и диагностика: service-doc · occams-razor · code-to-wiki-docs
-             kaspresso-single-test-diagnostician · obsidian-vault
-             Тестовая документация и тест-менеджмент: test-documentation · zephyr
-             Требования и анализ: skill-system-analyst · stakeholder-requirements-gathering ·
-             data-quality-audit · grilling
-             Utils: git-guardrails-claude-code · write-a-skill · writing-great-skills · stop-slop
-  agents/    project-researcher · go-service-explorer · frontend-contract-miner ·
-             swagger-to-pydantic · repo-security-auditor · link-integrity-validator · scrum-master
-plugins/pm/                      ← плагин: PM-линия (добавлена 2026-08-21, обезличена 2026-08-31)
-  skills/    Atlassian: jira-expert · confluence-expert · atlassian-admin · atlassian-templates
-             Delivery: pm-skills (router) · scrum-master · senior-pm · agent-harness
-             Comms: team-communications · meeting-analyzer
-  commands/  /cs:pm · /cs:pm-loop · /cs:grill-pm · /cs:harness
-  agents/    cs-pm-orchestrator · harness-runner
-plugins/dev/                     ← инженерные workflows, handoff, настройка клиентов, тексты
-plugins/analytics/               ← EDA, метрики, когорты, A/B, отчёты
-plugins/media/                   ← HyperFrames: видео, анимация, аудио
-mcp/                             ← шаблон состава MCP (mcp.json) + что подставить лично (README.md)
-```
+В библиотеке 182 процедуры. Проверка 26.12.2026: имена и описания сопоставлены с `SKILL.md`
+в пяти плагинах. Это проверка состава, не запуск всех процедур. У 23 навыков отключён неявный
+вызов, 58 содержат файлы Python, shell или JavaScript. Перед запуском изучи их зависимости.
 
-Срез самостоятельных skills от **2026-11-30**:
+| Плагин | Skills | Когда смотреть |
+|---|---:|---|
+| `qa` | 61 | Тестирование, отчётность, документация и правила QA в [test-documentation](plugins/qa/skills/test-documentation/SKILL.md) |
+| `pm` | 14 | Управление проектами, трекеры и расширенный [agent-harness](plugins/pm/skills/agent-harness/SKILL.md) |
+| `dev` | 56 | Проектирование, ревью, handoff и клиентские настройки |
+| `analytics` | 29 | Анализ данных, отчётность, проверка метрик |
+| `media` | 22 | HyperFrames, видео, анимация и субтитры |
 
-| Плагин | Версия | Skills | Состав |
-|---|---|---|---|
-| `qa` | 0.16.1 | 61 | тестирование, контракты, Allure, Xray и Zephyr, документация, DevTools и codegraph |
-| `pm` | 0.2.0 | 14 | Atlassian, delivery, коммуникации и cs-оркестрация |
-| `dev` | 0.1.1 | 56 | инженерные workflows, handoff, настройки клиентов и тексты |
-| `analytics` | 0.1.0 | 29 | EDA, метрики, сегментация, отчёты и проверка анализа |
-| `media` | 0.1.1 | 22 | HyperFrames: видео, анимация, аудио и медиа |
+Имена и источники: [skill-catalog.json](config/skill-catalog.json). `local` обозначает локальную
+копию, а не авторство. Лицензии и происхождение см. в [NOTICE](NOTICE). Исходники остаются
+в `plugins/`, чтобы работал Claude marketplace. Ограничения выбора из [optional/compatibility.json](optional/compatibility.json)
+экспортируются в `limitations`. В том числе:
 
-Имена и происхождение — в `config/skill-catalog.json`. Архивные процедуры Huly/Docmost,
-plugin-кэши, локальные реестры страниц, данные Jira и резервные копии в поставку не входят.
-`jira-vault-sync/config/queue.json` и `hw-firmware-release/release.example.json` — примеры,
-их параметры нужно заменить перед применением.
-
-Skills, привязанные к runtime (`canvas`, `sdk`, `create-hook`, `statusline` и настройки клиента),
-сохранены как установлены; их экспорт не подтверждает наличие нужных API в каждом клиенте.
-В частности, пути `.cursor` и пакет `@cursor/sdk` требуют соответствующего runtime.
-Внешние CLI, MCP, providers и зависимости скриптов устанавливаются отдельно.
+- `design-an-interface`, `qa`, `request-refactor-plan` и `ubiquitous-language` помечены авторами
+  как устаревшие. Имя `qa` здесь означает отдельный skill, не весь плагин. `grill-me` вызывает `grilling`.
+- У десяти процедур есть привязки к `.cursor` или `@cursor/sdk`. Название клиента в описании
+  не гарантирует, что пути, API или инструменты будут работать в другом клиенте.
+- Из 347 разных имён в 18 доменных манифестах `agent-harness` с библиотекой совпадают 17.
+  Для первой задачи используй автономный пример выше. Для своего процесса проверь каждый путь,
+  команду и критерий успеха. Не запускай непроверенные команды из чужого плана.
+- Проектные шаблоны, включая `jira-vault-sync/config/queue.json` и `hw-firmware-release/release.example.json`,
+  требуют замены примеров на локальные параметры. Реестры, токены и рабочие данные не публикуй.
 
 В `brag` не поставляются музыкальные файлы без точных условий распространения: выбрать
 лицензированный трек через `media-use` или передать свой. Телеметрия `media-use` по умолчанию
@@ -233,7 +332,6 @@ Skills, привязанные к runtime (`canvas`, `sdk`, `create-hook`, `stat
 | garak (NVIDIA) | red-teaming LLM: prompt injection, jailbreak, утечки | https://github.com/NVIDIA/garak |
 | Docker Engine | контейнеры | https://github.com/moby/moby |
 | Obsidian | личная база знаний | https://obsidian.md (проприетарный, free) |
-| Meetily | локальный AI-протокол встреч (Whisper.cpp + суммаризация, данные не уходят в облако) | https://github.com/Zackriya-Solutions/meetily |
 
 ### Self-hosted инфраструктура
 
@@ -247,20 +345,8 @@ Skills, привязанные к runtime (`canvas`, `sdk`, `create-hook`, `stat
 - Открытый стандарт **Agent Skills** — папка-скилл с `SKILL.md`; свой skill добавляется папкой в `plugins/<плагин>/skills/` через pull request.
 - Сторонние Claude-плагины (handoff, understand-anything и т.п.) — через `/plugin marketplace add <repo-url>`.
 
-Проверенные сторонние наборы:
-
-| Набор | Что это | Источник |
-|---|---|---|
-| mattpocock/skills | каталог инженерных workflow-skills (`tdd`, `grill-me`, `prototype`, `to-issues`, `writing-*`…) | https://github.com/mattpocock/skills |
-| stop-slop | вычищает из прозы AI-клише — для доков, статей, баг-репортов | https://github.com/hardikpandya/stop-slop |
-| Anthropic-Cybersecurity-Skills | security-skills с привязкой к MITRE ATT&CK / NIST; Apache-2.0 | https://github.com/mukul975/Anthropic-Cybersecurity-Skills |
-| claude-handoff | `/handoff:create` · `/handoff:resume` — передача контекста между сессиями через `HANDOFF.md` | https://github.com/willseltzer/claude-handoff |
-| zhoujie-claude-skills | `skill-system-analyst`: анализ системы «сначала карта, потом главы», доказательства файл:строка | https://github.com/zjfls/zhoujie-claude-skills |
-| data-analytics-skills | требования и качество данных в `qa`, остальные 29 skills в `analytics` | https://github.com/nimrodfisher/data-analytics-skills |
-| NaCl | методология BA → SA → разработка на графе Neo4j; skills связаны и по одному не работают, взяты две идеи | https://github.com/ITSalt/NaCl |
-
-Паттерн **LLM-Wiki** (двухдеревная база знаний: ingest/query/lint поверх markdown вместо RAG) —
-первоисточник: gist Карпаты https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f
+Дополнительные источники библиотеки: [skill-system-analyst](https://github.com/zjfls/zhoujie-claude-skills),
+[data-analytics-skills](https://github.com/nimrodfisher/data-analytics-skills), [NaCl](https://github.com/ITSalt/NaCl).
 
 ### Оригиналы и командные адаптации
 
@@ -269,7 +355,10 @@ Skills, привязанные к runtime (`canvas`, `sdk`, `create-hook`, `stat
 копии, в том числе адаптированные под командные правила. Они не обновляются вслед
 за upstream автоматически. Перед заменой сравни содержимое и ресурсы: например,
 у `handoff-resume` нужно сохранить правило одного локального `HANDOFF.md`.
-LLM-Wiki — ссылка на метод и правила работы, не устанавливаемый пакет.
+У Matt Pocock тоже есть `handoff`: оригинал сохраняет передачу во временном каталоге ОС,
+[наша версия](plugins/dev/skills/handoff/SKILL.md) использует корень проекта. Не ставь обе.
+Для `wayfinder` мы перенесли карты решений из трекера в рабочий слой вики. В трекер
+попадает только работа, которую пользователь решил выполнить.
 
 **Ponytail для Freehand, Codex и Claude Code (по желанию).** Оригинал —
 [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail). AiSettings хранит
@@ -307,7 +396,7 @@ Matt Pocock или handoff в `plugins/`.
 - Обнови клон, создай новый каталог экспорта, повтори предпросмотр и `install --apply` с прежними
   `--components`. Правь `AGENTS.md` и skills в репозитории: сгенерированные файлы следующий экспорт пересоздаст.
 - Для Claude marketplace сохраняется штатное обновление плагинов; rules и MCP обновляются отдельно.
-- Новый skill = папка в `plugins/<каталог>/skills/`; exporter обнаружит её сам.
+- Для нового дополнительного skill нужна папка в `plugins/<каталог>/skills/` и запись в каталоге. В ядро он не попадёт.
 
 ## Проверка изменений
 

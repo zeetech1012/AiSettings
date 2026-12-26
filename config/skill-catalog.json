@@ -1,5 +1,5 @@
 {
-  "snapshot": "2026-11-30",
+  "snapshot": "2026-12-26",
   "skills": [
     {
       "name": "a11y-debugging",
@@ -314,7 +314,7 @@
     {
       "name": "grilling",
       "plugin": "qa",
-      "source": "local"
+      "source": "mattpocock/skills"
     },
     {
       "name": "handoff",
@@ -324,22 +324,22 @@
     {
       "name": "handoff-create",
       "plugin": "dev",
-      "source": "local"
+      "source": "willseltzer/claude-handoff"
     },
     {
       "name": "handoff-plugin",
       "plugin": "dev",
-      "source": "local"
+      "source": "willseltzer/claude-handoff"
     },
     {
       "name": "handoff-quick",
       "plugin": "dev",
-      "source": "local"
+      "source": "willseltzer/claude-handoff"
     },
     {
       "name": "handoff-resume",
       "plugin": "dev",
-      "source": "local"
+      "source": "willseltzer/claude-handoff"
     },
     {
       "name": "hw-firmware-release",
@@ -719,7 +719,7 @@
     {
       "name": "stop-slop",
       "plugin": "qa",
-      "source": "local"
+      "source": "hardikpandya/stop-slop"
     },
     {
       "name": "svg-dashboard-generator",

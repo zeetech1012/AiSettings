@@ -123,7 +123,19 @@ def render_mcp(flavor, servers):
     return json_bytes({"mcp_servers" if flavor == "freehand" else "mcpServers": converted})
 
 
-def render_bundle(client, servers):
+def onboarding_skill():
+    # The same procedure must work from a fresh clone and without the clone after installation.
+    readme = (ROOT / "README.md").read_text()
+    start, end = "<!-- onboarding:start -->", "<!-- onboarding:end -->"
+    if readme.count(start) != 1 or readme.count(end) != 1 or readme.index(start) >= readme.index(end):
+        raise ValueError("Expected one onboarding section in README.md")
+    body = readme.split(start)[1].split(end)[0].strip()
+    return ("---\nname: aisettings-onboarding\n"
+            "description: Помогает настроить работу с AI на первой задаче. Вызывай по просьбе пройти onboarding AiSettings.\n"
+            "---\n\n" + body + "\n").encode()
+
+
+def render_bundle(client, servers, *, skills=(), full=False):
     profile = CLIENTS[client]
     files = {}
     limitations = [
@@ -149,11 +161,28 @@ def render_bundle(client, servers):
         limitations.append("Rules bootstrap requires the agent to read the full baseline file (12,000-character global-rule limit).")
     add(profile["rules"], baseline.encode(), "rules")
 
-    skill_count = 0
-    for directory in sorted((ROOT / "plugins").glob("*/skills/*")):
-        skill = directory / "SKILL.md"
-        if not skill.is_file() or directory.name in profile["excluded_skills"]:
-            continue
+    onboarding = profile["skills"] + "/aisettings-onboarding"
+    controller = ROOT / "plugins/pm/skills/agent-harness/scripts/loop_controller.py"
+    add(onboarding + "/SKILL.md", onboarding_skill(), "skills")
+    add(onboarding + "/scripts/loop_controller.py", controller.read_bytes(), "skills")
+    add(onboarding + "/plan.json", (ROOT / "config/onboarding-plan.json").read_bytes(), "skills")
+
+    library = {p.parent.name: p for p in (ROOT / "plugins").glob("*/skills/*/SKILL.md")
+               if p.parent.name not in profile["excluded_skills"]}
+    selected = set(library) if full else set(skills)
+    unknown = selected - library.keys()
+    if unknown:
+        raise ValueError(f"Unknown or unsupported skills for {client}: " + ", ".join(sorted(unknown)))
+    if selected:
+        for group in json.loads((ROOT / "optional/compatibility.json").read_text()):
+            affected = selected.intersection(group["skills"])
+            if affected:
+                limitations.append(", ".join(sorted(affected)) + ": " + group["note"])
+
+    skill_count = 1
+    for name in sorted(selected):
+        skill = library[name]
+        directory = skill.parent
         metadata = yaml.safe_load(skill.read_text().split("---", 2)[1])
         if metadata.get("name") != directory.name or not metadata.get("description"):
             raise ValueError(f"Invalid skill metadata: {directory.name}")
@@ -171,17 +200,19 @@ def render_bundle(client, servers):
 
     counts = {"rules": "bootstrap" if "baseline" in profile and profile["baseline"] in files else "inline",
               "skills": skill_count, "mcp": len(servers), "agents": 0, "commands": 0}
-    for component in ("agents", "commands"):
+    native_components = ("agents", "commands") if full else ()
+    for component in native_components:
         if component not in profile:
             limitations.append(f"Native {component} are not exported for {client}; invoke skills directly.")
             continue
         for source in sorted((ROOT / "plugins").glob(f"*/{component}/*.md")):
             add(str(Path(profile[component]) / source.name), source.read_bytes(), component)
             counts[component] += 1
-    add(profile["mcp"], render_mcp(profile["mcp_format"], servers), "mcp")
+    if servers:
+        add(profile["mcp"], render_mcp(profile["mcp_format"], servers), "mcp")
     unconfigured = [name for name, server in servers.items()
                     if re.search(r"<[^>]+>|\bexample\.com\b", json.dumps(server))]
-    manifest = {"version": 1, "client": client, "capabilities": counts,
+    manifest = {"version": 2, "full": full, "client": client, "capabilities": counts,
                 "excluded_skills": profile["excluded_skills"], "limitations": limitations,
                 "unconfigured_mcp": unconfigured,
                 "files": {path: info for path, (_, info) in files.items()}}

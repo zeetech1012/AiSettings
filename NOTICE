@@ -16,7 +16,7 @@ Upstream-срез: 2ab9580 (2026-07-28)
                                   адаптирован, описание переведено)
   - diagnose                     (форк upstream engineering/diagnosing-bugs; переименован,
                                   адаптирован под vault-глоссарий вместо CONTEXT.md)
-  - grilling                     (upstream productivity/grilling, описание переведено)
+  - grilling                     (upstream productivity/grilling, адаптация: один вопрос за ход)
 
 Оригинальная лицензия:
 
@@ -156,6 +156,8 @@ continues to apply. Imports were sanitised for public use; project storage, hand
 runtime-precedence notes were adapted. Installed plugin caches are not bundled.
 
 Additional mattpocock/skills workflows (MIT): see catalog source=mattpocock/skills.
+Local changes: handoff uses one gitignored HANDOFF.md in the project root;
+wayfinder keeps decisions in the working LLM Wiki instead of the issue tracker.
 https://github.com/mattpocock/skills — LICENSE retained in each imported skill.
 The original snapshot listed above describes the earlier imports only; the additional
 workflows are the locally installed snapshot collected on 2026-10-19.

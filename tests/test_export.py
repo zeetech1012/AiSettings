@@ -22,18 +22,18 @@ class TestExport:
             baseline = (ROOT / "AGENTS.md").read_text()
             profile = CLIENTS[client]
         with allure.step("When: render the same client twice"):
-            first = render_bundle(client, servers)
-            second = render_bundle(client, servers)
+            first = render_bundle(client, servers, full=True)
+            second = render_bundle(client, servers, full=True)
             files, manifest = first
             allure.attach(json.dumps(manifest["capabilities"]), "Capabilities", allure.attachment_type.JSON)
         with allure.step("Then: the bundle is deterministic and respects client limitations"):
             assert first == second
-            assert manifest["capabilities"]["skills"] == count
-            rules = files[profile.get("baseline", profile["rules"])][0].decode()
+            assert manifest["capabilities"]["skills"] == count + 1  # onboarding plus compatible library
+            rules = files[profile["rules"]][0].decode()
             assert baseline in rules
             if client == "agy":
                 assert len(files[profile["rules"]][0].decode()) <= 12000
-                assert profile["baseline"] in files[profile["rules"]][0].decode()
+                assert manifest["capabilities"]["rules"] == "inline"
             if client != "claude":
                 assert all("git-guardrails-claude-code" not in path for path in files)
                 assert all(b"~/.claude/skills" not in data for data, _ in files.values())
